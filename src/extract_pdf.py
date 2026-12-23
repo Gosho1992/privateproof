@@ -44,10 +44,13 @@ def date_value(text):
 
 
 def labeled(pattern, text):
-    for line in text.splitlines():
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
         match = re.search(pattern, line, re.I)
         if match:
             value = line[match.end():].strip(" :-\t")
+            if not value and index + 1 < len(lines):
+                value = lines[index + 1].strip()
             if value:
                 return value
     return None
@@ -55,12 +58,27 @@ def labeled(pattern, text):
 
 def extract(path):
     text = "\n".join((page.extract_text() or "") for page in PdfReader(path).pages)
-    ref = labeled(r"(?:invoice\s*(?:number|no\.?|#)|reference|ref\.?)(?:\s|:)", text)
-    if ref:
-        ref = re.sub(r"\s+", "", ref.split()[0]).strip("#:")
+    ref = None
+    # Invoice references are often inline with the next label, so never use an
+    # end-of-line capture here. Prefer the general reference shape in the first
+    # 15 lines, then the labelled form, then the notes fallback.
+    first_lines = "\n".join(text.splitlines()[:15])
+    m = re.search(r"\b[A-Z]{2,6}(?:-[A-Z0-9]{2,6}){2,3}\b", first_lines)
+    if m:
+        ref = m.group(0)
+    if not ref:
+        for m in re.finditer(r"\bInvoice\s*(?:(?:No\.?|#|Number|Reference)\s*)?[:#]?\s*([A-Z0-9-]{4,})", text, re.I):
+            candidate = m.group(1).strip()
+            if candidate.lower() not in {"date", "number", "reference", "status", "total", "amount"}:
+                ref = candidate
+                break
+    if not ref:
+        m = re.search(r"\bquote\s+(?:invoice\s+)?([A-Z]{2,6}(?:-[A-Z0-9]{2,6}){2,3})\b", text, re.I)
+        if m:
+            ref = m.group(1)
     issue_line = labeled(r"(?:invoice\s+date|issue\s+date|issued\s+on)", text)
-    due_line = labeled(r"(?:due\s+date|payment\s+due|payable\s+by)", text)
-    total = labeled(r"(?:total\s+(?:amount|due)|amount\s+due|grand\s+total)", text)
+    due_line = labeled(r"(?:due(?:\s+date)?|payment\s+due|payable\s+by)", text)
+    total = labeled(r"(?:total\s+(?:amount|due)|amount\s+due|grand\s+total|^total$)", text)
     status = labeled(r"(?:payment\s+status|invoice\s+status|^status)", text)
     client = labeled(r"(?:^bill\s+to|^client|^customer|^billed\s+to)", text)
     if status:

@@ -237,8 +237,8 @@ h3.c-t{margin:0;font-size:19.5px;font-weight:700;letter-spacing:-.02em}
 .c-s{margin:3px 0 0;font-size:13.8px;color:var(--muted)}
 .c-body{margin-top:22px}
 .hide{display:none!important}
-.extract-card{margin:0 0 16px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--cyan) 34%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--cyan) 7%,var(--surface));}
-.extract-title{display:flex;justify-content:space-between;gap:12px;font-weight:700;font-size:13px;margin-bottom:8px}.extract-title span{font-size:11px;color:var(--emerald);font-weight:600}.extract-row{display:flex;justify-content:space-between;gap:14px;padding:5px 0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);font-size:12.5px}.extract-row b{font-family:var(--mono);font-weight:600;text-align:right;overflow-wrap:anywhere}
+.extract-card{margin:0 0 16px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--cyan) 34%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--cyan) 7%,var(--surface));color:var(--text)}
+.extract-title{display:flex;justify-content:space-between;gap:12px;font-weight:700;font-size:13px;margin-bottom:8px;color:var(--text)}.extract-title span{font-size:11px;color:var(--muted);font-weight:600}.extract-row{display:flex;justify-content:space-between;gap:14px;padding:5px 0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);font-size:12.5px}.extract-row span{color:var(--muted)}.extract-row b{color:var(--text);font-family:var(--mono);font-weight:600;text-align:right;overflow-wrap:anywhere}
 /* ---------- dropzones ---------- */
 .drops{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .drop{position:relative;border:2px dashed var(--line);border-radius:var(--r-m);padding:24px 18px;text-align:center;cursor:pointer;
@@ -785,7 +785,7 @@ footer{position:relative;z-index:2;border-top:1px solid var(--line-soft);padding
                 <label for="fRef">Invoice reference</label>
                 <input id="fRef" type="text" placeholder="INV-2026-041" autocomplete="off" maxlength="48">
                 <span class="hint">Your own number for it.</span>
-                <span class="err">A reference is required so you can find this check later.</span>
+                <span class="err">Reference is optional and does not affect the three predicates.</span>
               </div>
               <div class="fld" id="wAmount">
                 <label for="fAmount">Amount <span class="opt">(optional)</span></label>
@@ -1430,7 +1430,7 @@ $("btnTest").addEventListener("click",function(){
 });
 
 /* ===================== account (per-user identity) ===================== */
-var ACCT={did:null,credits:null,token:null};
+var ACCT={did:null,credits:null,token:null,flow:"signup"};
 function acctRender(){
   var inn=!!ACCT.did;
   $("acctOut").classList.toggle("hide",inn);
@@ -1454,7 +1454,7 @@ $("btnSignup").addEventListener("click",async function(){
   acctStatus("Creating your identity and sending a code…");
   try{
     var j=await acctFetch("/api/signup",{email:$("acEmail").value,firstName:$("acFirst").value,lastName:$("acLast").value,country:$("acCountry").value});
-    ACCT.token=j.signupToken;
+    ACCT.token=j.signupToken;ACCT.flow="signup";
     $("otpStep").classList.remove("hide");
     acctStatus("Code sent to "+$("acEmail").value+". It expires "+new Date(j.expiresAtSec*1000).toLocaleTimeString()+". Your DID: "+j.did);
   }catch(e){acctStatus(acctErr(e),true);}
@@ -1462,7 +1462,7 @@ $("btnSignup").addEventListener("click",async function(){
 $("btnOtp").addEventListener("click",async function(){
   acctStatus("Verifying code and admitting your account…");
   try{
-    var j=await acctFetch("/api/signup/otp",{signupToken:ACCT.token,code:$("acCode").value});
+    var j=await acctFetch(ACCT.flow==="signin"?"/api/signin/otp":"/api/signup/otp",{signupToken:ACCT.token,code:$("acCode").value});
     ACCT.did=j.did;ACCT.credits=j.credits;ACCT.token=null;
     $("otpStep").classList.add("hide");
     acctRender();persist();
@@ -1471,13 +1471,12 @@ $("btnOtp").addEventListener("click",async function(){
   }catch(e){acctStatus(acctErr(e),true);}
 });
 $("btnSignin").addEventListener("click",async function(){
-  acctStatus("Signing in…");
+  acctStatus("Sending a sign-in code…");
   try{
     var j=await acctFetch("/api/signin",{email:$("acEmail").value});
-    ACCT.did=j.did;ACCT.credits=null;
-    acctRender();persist();
-    try{var r=await fetch("/api/me");var me=await r.json();if(r.ok&&me.credits!=null){ACCT.credits=me.credits;acctRender();}}catch(e){}
-    acctStatus("Signed in.");
+    ACCT.token=j.signupToken;ACCT.flow="signin";
+    $("otpStep").classList.remove("hide");
+    acctStatus("Code sent to "+$("acEmail").value+". It expires "+new Date(j.expiresAtSec*1000).toLocaleTimeString()+".");
   }catch(e){acctStatus(acctErr(e),true);}
 });
 $("btnSignout").addEventListener("click",async function(){
@@ -1598,6 +1597,11 @@ function applyExtracted(fields){
     el.value=String(f.value);
     rows.push('<div class="extract-row"><span>'+esc(labels[k])+'</span><b>'+esc(String(f.value))+'</b></div>');
   });
+  if(!fields.reference||!fields.reference.found||!fields.reference.value){
+    var d=new Date(),ymd=d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");
+    $("fRef").value="CHECK-"+ymd+"-1";
+    rows.push('<div class="extract-row"><span>Reference</span><b>CHECK-'+ymd+'-1 · editable</b></div>');
+  }
   if(rows.length){$("extractRows").innerHTML=rows.join("");$("extractCard").classList.remove("hide");}
   clearErrors();updatePreview();syncChips();
 }
@@ -1614,7 +1618,6 @@ function readForm(strict){
   };
   if(!strict)return rec;
   var bad=null;
-  if(!rec.ref){$("wRef").classList.add("bad");bad=bad||"fRef";}
   if(amt!==null&&!isFinite(amt)){$("wAmount").classList.add("bad");bad=bad||"fAmount";}
   if(!parseDate(rec.due)){$("wDue").classList.add("bad");bad=bad||"fDue";}
   if(!parseDate(rec.as_of)){$("wAsOf").classList.add("bad");bad=bad||"fAsOf";}

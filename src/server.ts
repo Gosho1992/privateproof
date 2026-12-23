@@ -184,6 +184,8 @@ type Pending = {
   privateKey: string;
   email: string;
   profile: { first_name: string; last_name: string; email_address: string; country_of_residence: string };
+  flow: "signup" | "signin";
+  isNewProfile?: boolean;
   expiresAt: number;
 };
 const pending = new Map<string, Pending>();
@@ -318,10 +320,17 @@ function isValidDate(s: unknown): s is string {
   const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
   return d <= [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
 }
+let fallbackReference = 0;
+function checkReference() {
+  const d = new Date();
+  const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+  fallbackReference += 1;
+  return `CHECK-${ymd}-${fallbackReference}`;
+}
 function mapPayload(body: any) {
   const inv = body?.invoice;
   const terms = body?.contract_terms;
-  if (!inv || typeof inv.reference !== "string" || !inv.reference.trim()) throw new HttpError(400, "invoice.reference is required");
+  if (!inv || typeof inv !== "object") throw new HttpError(400, "invoice is required");
   if (!isValidDate(inv.due_on)) throw new HttpError(400, "invoice.due_on must be a valid YYYY-MM-DD date");
   const review = terms?.late_fee_clause_review;
   if (review !== "unsure" && review !== "yes" && review !== "no") {
@@ -331,7 +340,7 @@ function mapPayload(body: any) {
   if (inv.currency != null && (typeof inv.currency !== "string" || !/^[A-Z]{3}$/.test(inv.currency))) throw new HttpError(400, "invoice.currency must be a three-letter uppercase code");
   if (terms?.grace_days != null && (!Number.isInteger(terms.grace_days) || terms.grace_days < 0)) throw new HttpError(400, "contract_terms.grace_days must be a non-negative integer");
   const record = {
-    invoice: { reference: inv.reference, amount_cents: inv.amount_cents ?? null, currency: inv.currency ?? null, due_on: inv.due_on },
+    invoice: { reference: typeof inv.reference === "string" && inv.reference.trim() ? inv.reference.trim() : checkReference(), amount_cents: inv.amount_cents ?? null, currency: inv.currency ?? null, due_on: inv.due_on },
     contract_terms: { late_fee_clause: review === "yes", grace_days: terms?.grace_days ?? null },
   };
   const rules = { is_overdue: true, days_late_bucket: true, ...(review !== "unsure" ? { late_fee_clause_applies: true } : {}) };
@@ -339,35 +348,38 @@ function mapPayload(body: any) {
 }
 
 // --- handlers ----------------------------------------------------------------
-async function handleSignup(body: any, res: ServerResponse) {
+async function beginOtp(body: any, res: ServerResponse, flow: "signup" | "signin") {
   const email = String(body?.email ?? "").trim();
-  const firstName = String(body?.firstName ?? "").trim();
-  const lastName = String(body?.lastName ?? "").trim();
-  const country = String(body?.country ?? "").trim().toUpperCase();
+  const firstName = String(body?.firstName ?? "PrivateProof").trim();
+  const lastName = String(body?.lastName ?? "User").trim();
+  const country = String(body?.country ?? "GB").trim().toUpperCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, "A valid email is required.");
-  if (!firstName || !lastName) throw new HttpError(400, "First and last name are required for the testnet profile.");
-  if (!/^[A-Z]{2}$/.test(country)) throw new HttpError(400, "Country must be a 2-letter code, e.g. GB.");
-  if (findByEmail(email)) throw new HttpError(409, "This email already has an account — sign in instead.");
+  if (flow === "signup" && (!firstName || !lastName)) throw new HttpError(400, "First and last name are required for the testnet profile.");
+  if (flow === "signup" && !/^[A-Z]{2}$/.test(country)) throw new HttpError(400, "Country must be a 2-letter code, e.g. GB.");
 
-  const privateKey = Wallet.createRandom().privateKey; // custodial; encrypted before disk
+  const existing = findByEmail(email);
+  const privateKey = existing ? decryptKey(existing.encKey) : Wallet.createRandom().privateKey; // encrypted after OTP
   const client = makeClient(privateKey);
   const did = await authenticateClient(client, privateKey);
   let req;
   try {
     req = await client.otpRequest({ emailChannel: { emailAddress: email } });
   } catch (e) {
-    logEvent({ event: "signup", actor: did, outcome: "error", reason: (e as any)?.message });
+    logEvent({ event: flow, actor: did, outcome: "error", reason: (e as any)?.message });
     throw e;
   }
   const token = randomBytes(24).toString("hex");
   pending.set(token, {
     client, did, privateKey, email,
     profile: { first_name: firstName, last_name: lastName, email_address: email, country_of_residence: country },
+    flow, isNewProfile: req.isNewProfile,
     expiresAt: (req.expiresAtSec ?? Math.floor(Date.now() / 1000) + 300) * 1000,
   });
-  logEvent({ event: "signup", actor: did, outcome: "otp-sent", isNewProfile: req.isNewProfile });
+  logEvent({ event: flow, actor: did, outcome: "otp-sent", isNewProfile: req.isNewProfile });
   sendJson(res, 200, { signupToken: token, did, expiresAtSec: req.expiresAtSec, isNewProfile: req.isNewProfile });
 }
+
+async function handleSignup(body: any, res: ServerResponse) { return beginOtp(body, res, "signup"); }
 
 async function handleSignupOtp(body: any, res: ServerResponse) {
   const token = String(body?.signupToken ?? "");
@@ -377,53 +389,48 @@ async function handleSignupOtp(body: any, res: ServerResponse) {
   if (!/^\d{4,8}$/.test(code)) throw new HttpError(400, "Enter the numeric code from the email.");
 
   const ver = await p.client.otpVerify({ otpCode: code, request: { emailChannel: { emailAddress: p.email } } });
-  if (ver.mergeSuggestion) {
-    pending.delete(token);
-    throw new HttpError(409, "This email is already linked to another T3N account. Use a different email, or sign in if it is yours.");
-  }
   if (ver.status) throw new HttpError(400, `Code not accepted (${ver.status}). Request a new code.`);
 
+  let did = p.did;
+  if (ver.mergeSuggestion) {
+    await p.client.mergeProfiles(ver.mergeSuggestion.existingDid);
+    did = ver.mergeSuggestion.existingDid;
+  }
   const up = await p.client.submitUserInput({ profile: p.profile, becomeDevTenant: true });
   const admit = up.tenantAdmit;
-  if (!admit || admit.status === "refused") {
-    logEvent({ event: "self-admit", actor: p.did, outcome: "refused", tenantAdmit: admit });
+  if (p.isNewProfile && (!admit || admit.status === "refused")) {
+    logEvent({ event: "self-admit", actor: did, outcome: "refused", tenantAdmit: admit });
     throw new HttpError(502, `Testnet admission refused: ${JSON.stringify(admit ?? null)}`);
   }
-  const granted = Number(admit.grantedCredits ?? 0);
-  if (!(granted > 0)) {
-    logEvent({ event: "self-admit", actor: p.did, outcome: "zero-credits", tenantAdmit: admit });
+  const granted = Number(admit?.grantedCredits ?? 0);
+  if (p.isNewProfile && !(granted > 0)) {
+    logEvent({ event: "self-admit", actor: did, outcome: "zero-credits", tenantAdmit: admit });
     throw new HttpError(502, "Admission granted no credits — stopping.");
   }
 
-  users[p.did] = {
-    did: p.did, email: p.email, encKey: encryptKey(p.privateKey),
+  users[did] = {
+    did, email: p.email, encKey: encryptKey(p.privateKey),
     grants: { member: false, org: false }, admitted: true, createdAt: new Date().toISOString(),
   };
   saveUsers();
   await ensureMemberGrant(p.client);
   await ensureOrgGrant();
-  users[p.did].grants = { member: true, org: true };
+  users[did].grants = { member: true, org: true };
   saveUsers();
   pending.delete(token);
-  userClients.set(p.did, p.client);
-  createSession(res, p.did);
-  logEvent({ event: "self-admit", actor: p.did, grantedCredits: granted, outcome: "success" });
-  logEvent({ event: "grant", actor: p.did, grantee: AGENT_DID, contract: contractName, function: "check", outcome: "success" });
-  sendJson(res, 200, { did: p.did, credits: granted / 1_000_000 });
+  userClients.set(did, p.client);
+  createSession(res, did);
+  logEvent({ event: p.flow, actor: did, grantedCredits: granted, outcome: "success" });
+  logEvent({ event: "grant", actor: did, grantee: AGENT_DID, contract: contractName, function: "check", outcome: "success" });
+  sendJson(res, 200, { did, credits: granted / 1_000_000 });
 }
 
 async function handleSignin(body: any, res: ServerResponse) {
-  const email = String(body?.email ?? "").trim();
-  const u = findByEmail(email);
-  if (!u) throw new HttpError(404, "No account for this email — create one first.");
-  const key = decryptKey(u.encKey);
-  const client = makeClient(key);
-  const did = await authenticateClient(client, key);
-  if (did !== u.did) throw new HttpError(502, "Platform DID mismatch for stored account — stopping.");
-  userClients.set(did, client);
-  createSession(res, did);
-  logEvent({ event: "signin", actor: did, outcome: "success" });
-  sendJson(res, 200, { did });
+  return beginOtp(body, res, "signin");
+}
+
+async function handleSigninOtp(body: any, res: ServerResponse) {
+  return handleSignupOtp(body, res);
 }
 
 async function handleMe(req: IncomingMessage, res: ServerResponse) {
@@ -539,6 +546,7 @@ const server = createServer(async (req, res) => {
         if (p === "/api/signup") await handleSignup(body, res);
         else if (p === "/api/signup/otp") await handleSignupOtp(body, res);
         else if (p === "/api/signin") await handleSignin(body, res);
+        else if (p === "/api/signin/otp") await handleSigninOtp(body, res);
         else if (p === "/api/verify") await handleVerify(req, body, res);
         else if (p === "/api/grants/revoke") await handleGrantToggle(req, res, false);
         else if (p === "/api/grants/grant") await handleGrantToggle(req, res, true);
