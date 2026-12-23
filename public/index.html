@@ -1240,7 +1240,7 @@ var BORDER={not_late:0,"1_7":1,"8_30":2,"31_90":3,"90_plus":4};
 
 /* ===================== predicate semantics ===================== */
 function daysLate(rec){
-  var due=parseDate(rec.due_on),as=parseDate(rec.as_of)||todayLocal();
+  var due=parseDate(rec.due),as=parseDate(rec.as_of)||todayLocal();
   if(!due)return 0;
   return Math.floor((as.getTime()-due.getTime())/DAY);
 }
