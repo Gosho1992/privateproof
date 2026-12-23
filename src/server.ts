@@ -296,7 +296,7 @@ async function handleExtract(req: IncomingMessage, res: ServerResponse) {
   try {
     writeFileSync(tempPath, upload.bytes, { mode: 0o600 });
     const script = join(ROOT, "src", "extract_pdf.py");
-    const { stdout } = await execFileAsync(process.env.PYTHON || "python", [script, tempPath], { maxBuffer: 1_000_000 });
+    const { stdout } = await execFileAsync(process.env.PYTHON || "python3", [script, tempPath], { maxBuffer: 1_000_000 });
     let result: unknown;
     try { result = JSON.parse(stdout); } catch { throw new HttpError(422, "Could not extract readable PDF text."); }
     sendJson(res, 200, result);
