@@ -78,7 +78,7 @@ def extract(path):
             ref = m.group(1)
     issue_line = labeled(r"(?:invoice\s+date|issue\s+date|issued\s+on)", text)
     due_line = labeled(r"(?:due(?:\s+date)?|payment\s+due|payable\s+by)", text)
-    total = labeled(r"(?:total\s+(?:amount|due)|amount\s+due|grand\s+total|^total$)", text)
+    total = labeled(r"(?:total\s+(?:amount|due)|amount\s+due|grand\s+total|^total\b)", text)
     status = labeled(r"(?:payment\s+status|invoice\s+status|^status)", text)
     client = labeled(r"(?:^bill\s+to|^client|^customer|^billed\s+to)", text)
     if status:
