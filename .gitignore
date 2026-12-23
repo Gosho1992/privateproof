@@ -1,0 +1,12 @@
+.env
+data/
+node_modules/
+target/
+*.log
+otp-*.txt
+.DS_Store
+*.wasm
+data/
+node_modules/
+target/
+*.wasm

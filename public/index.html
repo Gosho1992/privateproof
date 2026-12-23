@@ -1,0 +1,2274 @@
+<!DOCTYPE html>
+<!-- PrivateProof — complete working UI. Save as: my-t3n-app/public/index.html -->
+<html lang="en" data-theme="vault">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PrivateProof — verify invoice payment status privately</title>
+<meta name="description" content="Check whether an invoice is overdue, how late it is, and whether a late-fee clause applies — without turning your contract into a public prompt.">
+<style>
+/* ==========================================================================
+   PrivateProof — art direction
+   vault ink · sealing-wax crimson · brass · enclave cyan · verified emerald
+   · archive violet · ledger parchment
+   ========================================================================== */
+:root{
+  --ink:#070A12; --vault:#0E1424; --surface:#151D31; --surface2:#1D2640; --surface3:#26314F;
+  --line:#2A3450; --line-soft:#1F2942; --scrim:rgba(4,7,14,.76);
+  --wax:#E01B3C; --wax-deep:#9E0C24; --wax-soft:#FF7089;
+  --brass:#F0A93B; --brass-deep:#AF7413; --brass-soft:#FFCB77;
+  --cyan:#3BE0F0; --cyan-deep:#0C93A8;
+  --emerald:#12C98A; --emerald-deep:#088A5E;
+  --violet:#7C5CFF; --violet-deep:#4B2FD6;
+  --paper:#F5ECDA; --paper2:#E6D9BE; --paper-ink:#231D13; --paper-mute:#6B5E47; --paper-line:#CBBC9A;
+  --text:#E9F0FF; --muted:#9AA7C3; --faint:#6B7999;
+  --ok:var(--emerald); --warn:var(--brass); --bad:var(--wax); --info:var(--cyan);
+  --g-seal:linear-gradient(118deg,var(--wax) 0%,#F0453F 44%,var(--brass) 100%);
+  --g-verify:linear-gradient(118deg,var(--cyan) 0%,var(--emerald) 100%);
+  --g-enclave:linear-gradient(140deg,var(--violet) 0%,var(--cyan) 56%,var(--emerald) 100%);
+  --g-paper:linear-gradient(168deg,var(--paper) 0%,var(--paper2) 100%);
+  --g-mesh:radial-gradient(90% 70% at 12% 0%,rgba(124,92,255,.20),transparent 62%),
+           radial-gradient(70% 60% at 92% 12%,rgba(224,27,60,.17),transparent 60%),
+           radial-gradient(80% 70% at 50% 108%,rgba(59,224,240,.14),transparent 64%);
+  --sh1:0 1px 2px rgba(0,0,0,.42),0 10px 26px -14px rgba(0,0,0,.66);
+  --sh2:0 28px 74px -30px rgba(0,0,0,.88),0 2px 8px rgba(0,0,0,.42);
+  --gl-wax:0 0 0 1px rgba(224,27,60,.34),0 12px 38px -14px rgba(224,27,60,.55);
+  --gl-cyan:0 0 0 1px rgba(59,224,240,.30),0 12px 38px -16px rgba(59,224,240,.46);
+  --r-s:9px; --r-m:14px; --r-l:20px; --r-xl:28px;
+  --nav:66px;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --serif:ui-serif,Georgia,"Times New Roman",serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --e:cubic-bezier(.22,.68,0,1);
+}
+html[data-theme="parchment"]{
+  --ink:#E9DFC9; --vault:#F4EDDE; --surface:#FFFCF4; --surface2:#F7F0E0; --surface3:#EFE5CE;
+  --line:#D6C6A4; --line-soft:#E4D8BD; --scrim:rgba(60,46,20,.44);
+  --wax:#C4122F; --wax-deep:#8E0B21; --wax-soft:#A50E28;
+  --brass:#A96C0C; --brass-deep:#7E4F06; --brass-soft:#8A5A08;
+  --cyan:#0B7F94; --cyan-deep:#075E6E; --emerald:#077A54; --emerald-deep:#05593D;
+  --violet:#5636CC; --violet-deep:#3C22A8;
+  --text:#221C12; --muted:#655940; --faint:#877A5E;
+  --g-mesh:radial-gradient(90% 70% at 12% 0%,rgba(86,54,204,.13),transparent 62%),
+           radial-gradient(70% 60% at 92% 12%,rgba(196,18,47,.11),transparent 60%),
+           radial-gradient(80% 70% at 50% 108%,rgba(11,127,148,.10),transparent 64%);
+  --sh1:0 1px 2px rgba(92,72,32,.13),0 10px 24px -16px rgba(92,72,32,.34);
+  --sh2:0 26px 62px -32px rgba(92,72,32,.5),0 2px 6px rgba(92,72,32,.13);
+  --gl-wax:0 0 0 1px rgba(196,18,47,.26),0 10px 30px -14px rgba(196,18,47,.34);
+  --gl-cyan:0 0 0 1px rgba(11,127,148,.26),0 10px 30px -16px rgba(11,127,148,.3);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;font-family:var(--sans);background:var(--ink);color:var(--text);line-height:1.55;
+  overflow-x:hidden;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+img,svg{max-width:100%}
+/* ---------- ambient ---------- */
+#ambient{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:var(--g-mesh)}
+.aur{position:absolute;border-radius:50%;filter:blur(92px);opacity:.5;will-change:transform}
+.aur.a{width:62vw;height:62vw;left:-20vw;top:-24vw;background:radial-gradient(circle at 40% 40%,rgba(124,92,255,.5),transparent 66%);animation:d1 36s var(--e) infinite alternate}
+.aur.b{width:54vw;height:54vw;right:-18vw;top:4vh;background:radial-gradient(circle at 60% 40%,rgba(224,27,60,.4),transparent 66%);animation:d2 43s var(--e) infinite alternate}
+.aur.c{width:50vw;height:50vw;left:22vw;bottom:-26vw;background:radial-gradient(circle at 50% 50%,rgba(59,224,240,.3),transparent 68%);animation:d3 49s var(--e) infinite alternate}
+html[data-theme="parchment"] .aur{opacity:.34}
+@keyframes d1{to{transform:translate3d(9vw,7vh,0) scale(1.16)}}
+@keyframes d2{to{transform:translate3d(-8vw,11vh,0) scale(1.1)}}
+@keyframes d3{to{transform:translate3d(6vw,-9vh,0) scale(1.2)}}
+#grain{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.05;mix-blend-mode:overlay}
+html[data-theme="parchment"] #grain{opacity:.085;mix-blend-mode:multiply}
+/* ---------- scrollbars ---------- */
+*{scrollbar-width:thin;scrollbar-color:var(--wax-deep) var(--vault)}
+::-webkit-scrollbar{width:11px;height:11px}
+::-webkit-scrollbar-track{background:var(--vault);border-left:1px solid var(--line-soft)}
+::-webkit-scrollbar-thumb{border-radius:99px;border:2px solid var(--vault);
+  background:linear-gradient(180deg,var(--wax) 0%,var(--wax-deep) 58%,var(--brass-deep) 100%)}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,var(--wax-soft),var(--wax) 55%,var(--brass))}
+::-webkit-scrollbar-corner{background:var(--vault)}
+/* ---------- layout ---------- */
+.wrap{position:relative;z-index:2;max-width:1240px;margin:0 auto;padding:0 22px}
+section[id]{scroll-margin-top:calc(var(--nav) + 18px)}
+.band{position:relative;z-index:2;padding:74px 0;border-top:1px solid var(--line-soft)}
+.band.tint-a{background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--violet) 5%,transparent) 40%,transparent)}
+.band.tint-b{background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--cyan) 5%,transparent) 45%,transparent)}
+.band.tint-c{background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--brass) 5%,transparent) 45%,transparent)}
+/* ---------- nav ---------- */
+#nav{position:fixed;top:0;left:0;right:0;height:var(--nav);z-index:60;display:flex;align-items:center;gap:12px;
+  padding:0 22px;border-bottom:1px solid var(--line-soft);
+  background:color-mix(in srgb,var(--ink) 84%,transparent);
+  backdrop-filter:blur(18px) saturate(1.35);-webkit-backdrop-filter:blur(18px) saturate(1.35)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text);font-weight:750;letter-spacing:-.02em;font-size:16.5px;flex:0 0 auto}
+.brand .mark{width:29px;height:29px;filter:drop-shadow(0 3px 8px rgba(224,27,60,.42))}
+.brand em{font-style:normal;background:var(--g-seal);-webkit-background-clip:text;background-clip:text;color:transparent}
+#navLinks{display:flex;gap:3px;margin-left:14px;overflow-x:auto;scrollbar-width:none}
+#navLinks::-webkit-scrollbar{display:none}
+.navlink{position:relative;display:inline-flex;align-items:center;height:36px;padding:0 13px;border-radius:10px;
+  text-decoration:none;color:var(--muted);font-size:13.8px;font-weight:620;white-space:nowrap;transition:.18s var(--e)}
+.navlink:hover{color:var(--text);background:var(--surface)}
+.navlink.on{color:var(--text);background:var(--surface2)}
+.navlink.on::after{content:"";position:absolute;left:13px;right:13px;bottom:4px;height:2px;border-radius:2px;background:var(--g-seal)}
+.nav-sp{flex:1 1 auto}
+.iconbtn{width:37px;height:37px;flex:0 0 auto;display:grid;place-items:center;border-radius:11px;cursor:pointer;
+  background:var(--surface);border:1px solid var(--line);color:var(--muted);
+  transition:transform .16s var(--e),color .16s,border-color .16s,background .16s}
+.iconbtn:hover{color:var(--text);border-color:var(--cyan-deep);transform:translateY(-1px)}
+.iconbtn:active{transform:translateY(0) scale(.95)}
+.iconbtn svg{width:18px;height:18px}
+.iconbtn[aria-pressed="true"]{color:var(--cyan);border-color:var(--cyan-deep);background:color-mix(in srgb,var(--cyan) 12%,var(--surface))}
+.badge{display:inline-flex;align-items:center;gap:7px;height:33px;padding:0 12px;border-radius:99px;cursor:pointer;flex:0 0 auto;
+  font-size:11.2px;font-weight:780;letter-spacing:.08em;text-transform:uppercase;
+  border:1px solid var(--brass-deep);color:var(--brass);background:color-mix(in srgb,var(--brass) 12%,var(--surface));
+  transition:transform .16s var(--e),filter .16s}
+.badge:hover{transform:translateY(-1px);filter:brightness(1.12)}
+.badge .dot{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 26%,transparent)}
+.badge.live{border-color:var(--emerald-deep);color:var(--emerald);background:color-mix(in srgb,var(--emerald) 12%,var(--surface))}
+.badge.err{border-color:var(--wax-deep);color:var(--wax-soft);background:color-mix(in srgb,var(--wax) 14%,var(--surface))}
+/* ---------- buttons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;height:45px;padding:0 20px;border-radius:13px;
+  border:1px solid transparent;cursor:pointer;font-family:var(--sans);font-size:14.4px;font-weight:680;letter-spacing:-.01em;
+  text-decoration:none;white-space:nowrap;
+  transition:transform .16s var(--e),box-shadow .2s,filter .2s,background .2s,border-color .2s,color .2s}
+.btn svg{width:17px;height:17px;flex:0 0 auto}
+.btn:disabled{opacity:.42;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+.btn-p{background:var(--g-seal);color:#fff;box-shadow:var(--gl-wax)}
+.btn-p:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.09)}
+.btn-p:active:not(:disabled){transform:translateY(0) scale(.985)}
+.btn-v{background:var(--g-verify);color:#03231C;font-weight:760;box-shadow:var(--gl-cyan)}
+.btn-v:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.08)}
+.btn-g{background:var(--surface);border-color:var(--line);color:var(--text)}
+.btn-g:hover:not(:disabled){border-color:var(--cyan-deep);background:var(--surface2);transform:translateY(-1px)}
+.btn-q{background:transparent;border-color:var(--line);color:var(--muted)}
+.btn-q:hover:not(:disabled){color:var(--text);border-color:var(--muted)}
+.btn-d{background:color-mix(in srgb,var(--wax) 14%,var(--surface));border-color:var(--wax-deep);color:var(--wax-soft)}
+.btn-d:hover:not(:disabled){background:color-mix(in srgb,var(--wax) 24%,var(--surface))}
+.btn-s{height:35px;padding:0 13px;font-size:12.9px;border-radius:10px}
+.btn-w{width:100%}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;border-radius:6px}
+/* ---------- type ---------- */
+.eyebrow{display:inline-flex;align-items:center;gap:9px;font-size:11.2px;font-weight:780;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--brass);border:1px solid var(--brass-deep);background:color-mix(in srgb,var(--brass) 10%,transparent);
+  padding:7px 13px;border-radius:99px}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(33px,5.2vw,60px);line-height:1.05;letter-spacing:-.026em;margin:20px 0 18px}
+h1 b{font-weight:400;background:var(--g-seal);-webkit-background-clip:text;background-clip:text;color:transparent}
+h2.sec{font-family:var(--serif);font-weight:400;font-size:clamp(25px,3.3vw,37px);line-height:1.14;letter-spacing:-.022em;margin:14px 0 10px}
+.lede{font-size:clamp(15.2px,1.5vw,18px);color:var(--muted);max-width:60ch;margin:0}
+.lede strong{color:var(--text);font-weight:640}
+.sec-head{max-width:70ch;margin-bottom:34px}
+/* ---------- reveal ---------- */
+.rv{opacity:0;transform:translateY(20px);transition:opacity .72s var(--e),transform .72s var(--e)}
+.rv.in{opacity:1;transform:none}
+/* ---------- hero ---------- */
+.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:50px;align-items:center;padding-top:calc(var(--nav) + 52px);padding-bottom:26px}
+.hero-cta{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0 22px}
+.trust{display:flex;flex-wrap:wrap;gap:9px 18px;font-size:12.5px;color:var(--faint)}
+.trust span{display:inline-flex;align-items:center;gap:7px}
+.trust svg{width:14px;height:14px;color:var(--emerald)}
+.art{position:relative;border-radius:var(--r-xl);border:1px solid var(--line);overflow:hidden;padding:24px 20px;
+  background:radial-gradient(120% 100% at 20% 0%,color-mix(in srgb,var(--violet) 15%,transparent),transparent 60%),linear-gradient(170deg,var(--vault),var(--surface));
+  box-shadow:var(--sh2)}
+.art::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.06) 48%,transparent 62%);
+  transform:translateX(-70%);animation:sheen 7s var(--e) infinite}
+@keyframes sheen{0%,64%{transform:translateX(-70%)}100%{transform:translateX(70%)}}
+.art h3{margin:0 0 6px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);font-weight:780}
+.art .cap{margin:12px 0 0;font-size:12.3px;color:var(--faint);text-align:center}
+.flow .dash{stroke-dasharray:5 7;animation:march 1.5s linear infinite}
+@keyframes march{to{stroke-dashoffset:-24}}
+.flow .pulse{animation:pl 2.4s var(--e) infinite}
+@keyframes pl{0%,100%{opacity:.35}50%{opacity:1}}
+/* ---------- stats ---------- */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:38px}
+.stat{border:1px solid var(--line);border-radius:var(--r-m);padding:16px 17px;background:linear-gradient(165deg,var(--surface),var(--vault));box-shadow:var(--sh1)}
+.stat .n{font-family:var(--mono);font-size:27px;font-weight:700;letter-spacing:-.03em;line-height:1.1}
+.stat .l{font-size:11.6px;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);font-weight:730;margin-top:6px}
+.stat.s1 .n{color:var(--cyan)}.stat.s2 .n{color:var(--wax-soft)}.stat.s3 .n{color:var(--brass)}.stat.s4 .n{color:var(--emerald)}
+/* ---------- cards ---------- */
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{background:linear-gradient(172deg,var(--surface),var(--vault));border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--sh1);padding:24px}
+.tile{border:1px solid var(--line);border-radius:var(--r-l);padding:22px;background:linear-gradient(168deg,var(--surface),var(--vault));
+  box-shadow:var(--sh1);transition:transform .22s var(--e),border-color .22s,box-shadow .22s;position:relative;overflow:hidden}
+.tile:hover{transform:translateY(-3px);border-color:var(--cyan-deep);box-shadow:var(--sh2)}
+.tile::before{content:"";position:absolute;left:0;top:0;height:3px;width:100%;background:var(--g-enclave);opacity:.85}
+.tile.t-wax::before{background:var(--g-seal)}
+.tile.t-brass::before{background:linear-gradient(90deg,var(--brass),var(--wax))}
+.tile h3{margin:14px 0 7px;font-size:17.5px;font-weight:700;letter-spacing:-.018em}
+.tile p{margin:0;font-size:13.8px;color:var(--muted);line-height:1.6}
+.tile code{font-family:var(--mono);font-size:12.2px;background:var(--surface3);padding:2px 7px;border-radius:6px;color:var(--cyan)}
+.ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:0 0 auto;
+  background:color-mix(in srgb,var(--cyan) 13%,var(--surface2));border:1px solid var(--cyan-deep);color:var(--cyan)}
+.ico svg{width:20px;height:20px}
+.ico.wax{background:color-mix(in srgb,var(--wax) 13%,var(--surface2));border-color:var(--wax-deep);color:var(--wax-soft)}
+.ico.brass{background:color-mix(in srgb,var(--brass) 13%,var(--surface2));border-color:var(--brass-deep);color:var(--brass)}
+.ico.em{background:color-mix(in srgb,var(--emerald) 13%,var(--surface2));border-color:var(--emerald-deep);color:var(--emerald)}
+.ico.vi{background:color-mix(in srgb,var(--violet) 15%,var(--surface2));border-color:var(--violet-deep);color:var(--violet)}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;counter-reset:st}
+.stepc{border:1px solid var(--line);border-radius:var(--r-l);padding:22px;background:var(--surface);position:relative}
+.stepc .num{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--brass);letter-spacing:.14em}
+.stepc h4{margin:10px 0 7px;font-size:16.5px;font-weight:700}
+.stepc p{margin:0;font-size:13.6px;color:var(--muted);line-height:1.6}
+/* ---------- notes ---------- */
+.note{display:flex;gap:11px;padding:13px 15px;border-radius:var(--r-m);font-size:13.3px;line-height:1.55;
+  background:color-mix(in srgb,var(--cyan) 8%,var(--surface2));
+  border:1px solid color-mix(in srgb,var(--cyan-deep) 62%,var(--line));color:var(--muted)}
+.note svg{width:17px;height:17px;flex:0 0 auto;color:var(--cyan);margin-top:1px}
+.note b{color:var(--text)}
+.note code{font-family:var(--mono);font-size:12.1px;background:var(--surface3);padding:1px 6px;border-radius:5px;color:var(--text)}
+.note.warn{background:color-mix(in srgb,var(--brass) 9%,var(--surface2));border-color:var(--brass-deep)}
+.note.warn svg{color:var(--brass)}
+.note.good{background:color-mix(in srgb,var(--emerald) 9%,var(--surface2));border-color:var(--emerald-deep)}
+.note.good svg{color:var(--emerald)}
+.note.bad{background:color-mix(in srgb,var(--wax) 10%,var(--surface2));border-color:var(--wax-deep)}
+.note.bad svg{color:var(--wax-soft)}
+/* ---------- stepper ---------- */
+.stepper{display:flex;align-items:center;margin:0 0 24px;flex-wrap:wrap}
+.stp{display:flex;align-items:center;gap:11px;background:none;border:0;padding:6px 4px;font-family:var(--sans);color:var(--faint);cursor:default}
+.stp.clickable{cursor:pointer}
+.stp.clickable:hover .s-l{color:var(--text)}
+.s-n{width:31px;height:31px;border-radius:10px;display:grid;place-items:center;font-family:var(--mono);font-size:12.5px;font-weight:700;
+  background:var(--surface);border:1px solid var(--line);color:var(--faint);transition:.25s var(--e);flex:0 0 auto}
+.s-l{font-size:13.4px;font-weight:640;transition:.2s}
+.stp[data-state="active"] .s-n{background:var(--g-seal);border-color:transparent;color:#fff;box-shadow:var(--gl-wax);transform:scale(1.06)}
+.stp[data-state="active"] .s-l{color:var(--text)}
+.stp[data-state="done"] .s-n{background:color-mix(in srgb,var(--emerald) 18%,var(--surface));border-color:var(--emerald-deep);color:var(--emerald)}
+.stp[data-state="done"] .s-l{color:var(--muted)}
+.s-bar{flex:1 1 22px;min-width:16px;height:2px;background:var(--line);margin:0 10px;border-radius:2px;overflow:hidden}
+.s-bar i{display:block;height:100%;width:0;background:var(--g-verify);transition:width .5s var(--e)}
+.s-bar.filled i{width:100%}
+.c-h{display:flex;align-items:flex-start;gap:14px;margin-bottom:4px}
+h3.c-t{margin:0;font-size:19.5px;font-weight:700;letter-spacing:-.02em}
+.c-s{margin:3px 0 0;font-size:13.8px;color:var(--muted)}
+.c-body{margin-top:22px}
+.hide{display:none!important}
+.extract-card{margin:0 0 16px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--cyan) 34%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--cyan) 7%,var(--surface));}
+.extract-title{display:flex;justify-content:space-between;gap:12px;font-weight:700;font-size:13px;margin-bottom:8px}.extract-title span{font-size:11px;color:var(--emerald);font-weight:600}.extract-row{display:flex;justify-content:space-between;gap:14px;padding:5px 0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);font-size:12.5px}.extract-row b{font-family:var(--mono);font-weight:600;text-align:right;overflow-wrap:anywhere}
+/* ---------- dropzones ---------- */
+.drops{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.drop{position:relative;border:2px dashed var(--line);border-radius:var(--r-m);padding:24px 18px;text-align:center;cursor:pointer;
+  background:var(--surface2);transition:.2s var(--e);overflow:hidden}
+.drop:hover,.drop:focus-visible{border-color:var(--cyan);background:var(--surface3);transform:translateY(-2px)}
+.drop.over{border-color:var(--emerald);border-style:solid;background:color-mix(in srgb,var(--emerald) 12%,var(--surface2))}
+.drop.has{border-style:solid;border-color:var(--emerald-deep);background:color-mix(in srgb,var(--emerald) 8%,var(--surface2))}
+.drop .d-ico{width:44px;height:44px;margin:0 auto 12px;border-radius:13px;display:grid;place-items:center;background:var(--g-paper);color:var(--paper-ink);box-shadow:var(--sh1)}
+.drop .d-ico svg{width:22px;height:22px}
+.drop h4{margin:0 0 5px;font-size:15.2px;font-weight:680}
+.drop p{margin:0;font-size:12.6px;color:var(--faint)}
+.drop .fname{margin-top:10px;font-family:var(--mono);font-size:11.5px;color:var(--emerald);word-break:break-all}
+.drop input[type=file]{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.or{display:flex;align-items:center;gap:14px;margin:22px 0;color:var(--faint);font-size:11.4px;letter-spacing:.14em;text-transform:uppercase;font-weight:760}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+/* ---------- paper form ---------- */
+.paper{background:var(--g-paper);color:var(--paper-ink);border-radius:var(--r-m);padding:22px;position:relative;
+  border:1px solid var(--paper-line);box-shadow:0 2px 0 var(--paper-line),var(--sh1)}
+.paper::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;border-radius:var(--r-m) 0 0 var(--r-m);background:var(--g-seal)}
+.paper h4{margin:0 0 3px;font-family:var(--serif);font-size:18px;font-weight:400}
+.paper .p-s{margin:0 0 18px;font-size:12.7px;color:var(--paper-mute)}
+.paper+.paper{margin-top:16px}
+.frow{display:grid;gap:15px}
+.frow.c2{grid-template-columns:1fr 1fr}
+.frow.c3{grid-template-columns:1.3fr .85fr .85fr}
+.fld{display:flex;flex-direction:column;gap:6px;min-width:0}
+.fld label{font-size:12.2px;font-weight:730;letter-spacing:.03em;text-transform:uppercase;color:var(--paper-mute);display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.fld label .opt{text-transform:none;font-weight:400;letter-spacing:0;opacity:.8}
+.fld .hint{font-size:11.9px;color:var(--paper-mute);line-height:1.45}
+.fld .err{font-size:11.9px;color:var(--wax-deep);font-weight:660;display:none}
+.fld.bad .err{display:block}
+.fld.bad input,.fld.bad select,.fld.bad textarea{border-color:var(--wax);box-shadow:0 0 0 3px rgba(196,18,47,.14)}
+input,select,textarea{font-family:var(--sans);font-size:14.4px;color:var(--paper-ink);background:#FFFDF7;
+  border:1px solid var(--paper-line);border-radius:10px;padding:11px 13px;width:100%;transition:.16s}
+textarea{resize:vertical;min-height:80px;line-height:1.5;font-size:13.8px}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--wax);box-shadow:0 0 0 3px rgba(224,27,60,.14)}
+input[type=number],input[type=date]{font-family:var(--mono)}
+select{appearance:none;cursor:pointer;padding-right:36px;background-repeat:no-repeat;background-position:right 11px center;background-size:16px;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236B5E47' stroke-width='2.4' stroke-linecap='round'><path d='M6 9l6 6 6-6'/></svg>")}
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:2px}
+.qchip{border:1px solid var(--paper-line);background:#FFFDF7;color:var(--paper-mute);border-radius:99px;padding:5px 11px;
+  font-size:11.8px;font-weight:660;cursor:pointer;transition:.15s}
+.qchip:hover{border-color:var(--wax);color:var(--wax-deep)}
+.qchip.on{background:var(--wax);border-color:var(--wax);color:#fff}
+/* live preview */
+.preview{border:1px solid var(--cyan-deep);border-radius:var(--r-m);overflow:hidden;background:color-mix(in srgb,var(--cyan) 7%,var(--surface2));margin-top:18px}
+.preview .ph{display:flex;align-items:center;gap:9px;padding:11px 15px;border-bottom:1px solid var(--line);font-size:11.6px;letter-spacing:.1em;text-transform:uppercase;font-weight:760;color:var(--cyan)}
+.preview .ph svg{width:15px;height:15px}
+.preview .pb{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line)}
+.preview .pc{background:var(--vault);padding:14px 15px}
+.preview .pk{font-size:10.8px;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);font-weight:740;margin-bottom:7px}
+.preview .pv{font-size:16px;font-weight:730;letter-spacing:-.01em}
+.preview .pf{padding:10px 15px;font-size:11.9px;color:var(--faint);border-top:1px solid var(--line);font-family:var(--mono)}
+/* ---------- sealing ---------- */
+.seal-stage{display:grid;place-items:center;text-align:center;padding:22px 0 6px}
+.dial{width:184px;height:184px;position:relative;margin-bottom:22px}
+.dial svg{width:100%;height:100%;overflow:visible}
+.dial .ring{transform-origin:100px 100px;animation:spin 2.6s linear infinite}
+.dial .ring2{transform-origin:100px 100px;animation:spin 3.9s linear infinite reverse}
+@keyframes spin{to{transform:rotate(360deg)}}
+.dial .stamp{transform-origin:100px 100px;animation:press 2.2s var(--e) infinite}
+@keyframes press{0%,100%{transform:scale(1);opacity:.9}44%{transform:scale(.86);opacity:1}60%{transform:scale(1.04)}}
+.ripple{position:absolute;inset:0;border-radius:50%;border:2px solid var(--wax);opacity:0;animation:rip 2.2s var(--e) infinite}
+.ripple:nth-child(2){animation-delay:.5s;border-color:var(--brass)}
+@keyframes rip{0%{transform:scale(.62);opacity:.7}100%{transform:scale(1.3);opacity:0}}
+.seal-stage h3{margin:0 0 8px;font-family:var(--serif);font-size:23px;font-weight:400}
+.seal-stage p{margin:0;color:var(--muted);font-size:13.8px;max-width:46ch}
+.slog{margin:22px auto 0;max-width:540px;width:100%;display:grid;gap:8px;text-align:left}
+.slog div{display:flex;gap:10px;align-items:center;font-family:var(--mono);font-size:12.2px;color:var(--faint);
+  padding:9px 13px;border-radius:9px;background:var(--surface2);border:1px solid var(--line-soft);
+  opacity:0;transform:translateY(6px);transition:.35s var(--e)}
+.slog div.on{opacity:1;transform:none;color:var(--muted);border-color:var(--line)}
+.slog div.on .tick{color:var(--emerald)}
+.slog div.fail{border-color:var(--wax-deep);color:var(--wax-soft)}
+.slog div.fail .tick{color:var(--wax-soft)}
+.slog .tick{width:15px;flex:0 0 auto;font-weight:700}
+/* ---------- verdict ---------- */
+.verdict{position:relative;overflow:hidden;border-radius:var(--r-l);border:1px solid var(--line);box-shadow:var(--sh2);
+  background:linear-gradient(165deg,var(--surface),var(--vault))}
+.verdict::before{content:"";position:absolute;inset:0;opacity:.15;background:var(--g-enclave);pointer-events:none}
+.v-top{position:relative;padding:26px 24px 20px;border-bottom:1px solid var(--line)}
+.v-flag{display:inline-flex;align-items:center;gap:9px;padding:8px 15px;border-radius:99px;font-size:12.2px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;margin-bottom:15px}
+.v-flag.late{background:var(--g-seal);color:#fff;box-shadow:var(--gl-wax)}
+.v-flag.clear{background:var(--g-verify);color:#03231C;box-shadow:var(--gl-cyan)}
+.v-flag svg{width:16px;height:16px}
+.v-sent{font-family:var(--serif);font-size:clamp(20px,2.6vw,29px);line-height:1.25;letter-spacing:-.02em;margin:0;max-width:48ch}
+.v-sent b{font-weight:400;background:var(--g-seal);-webkit-background-clip:text;background-clip:text;color:transparent}
+.v-grid{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line)}
+.v-cell{background:var(--vault);padding:19px 22px}
+.v-cell .k{font-size:11.2px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);font-weight:760;margin-bottom:9px}
+.v-cell .val{font-size:18.5px;font-weight:740;letter-spacing:-.02em;display:flex;align-items:center;gap:9px}
+.v-cell .val svg{width:19px;height:19px;flex:0 0 auto}
+.v-cell .sub{font-size:12px;color:var(--faint);margin-top:6px;font-family:var(--mono)}
+.tone-bad{color:var(--wax-soft)}.tone-ok{color:var(--emerald)}.tone-warn{color:var(--brass)}.tone-info{color:var(--cyan)}.tone-mute{color:var(--muted)}
+.v-body{position:relative;padding:22px 24px}
+.qcard{background:var(--g-paper);color:var(--paper-ink);border-radius:var(--r-m);padding:18px 20px;border:1px solid var(--paper-line);position:relative}
+.qcard .qmark{position:absolute;top:6px;left:12px;font-family:var(--serif);font-size:42px;color:var(--wax);opacity:.24;line-height:1}
+.qcard blockquote{margin:0;padding-left:30px;font-family:var(--serif);font-size:15.4px;line-height:1.6}
+.qcard .cite{margin:12px 0 0;padding-left:30px;font-size:12.1px;color:var(--paper-mute);font-family:var(--mono)}
+.seen{margin-top:16px;border-radius:var(--r-m);border:1px solid var(--emerald-deep);background:color-mix(in srgb,var(--emerald) 7%,var(--surface2));overflow:hidden}
+.seen summary{cursor:pointer;padding:13px 15px;font-size:13.2px;font-weight:680;color:var(--emerald);display:flex;align-items:center;gap:10px;list-style:none}
+.seen summary::-webkit-details-marker{display:none}
+.seen summary svg{width:16px;height:16px}
+.seen summary .chev{margin-left:auto;transition:.2s}
+.seen[open] summary .chev{transform:rotate(180deg)}
+.seen .inner{padding:0 15px 15px}
+pre.json{margin:0;font-family:var(--mono);font-size:12.4px;line-height:1.7;color:var(--text);background:var(--ink);
+  border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;white-space:pre}
+pre.json .jk{color:var(--cyan)}pre.json .jb{color:var(--brass)}pre.json .js{color:var(--emerald)}pre.json .jn{color:var(--violet)}
+.actions{display:flex;flex-wrap:wrap;gap:11px;margin-top:22px;align-items:center}
+.actions .sp{flex:1}
+/* ---------- ledger ---------- */
+.lbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.search{position:relative;flex:1 1 240px;min-width:190px}
+.search svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--faint);pointer-events:none}
+.search input{background:var(--surface);border-color:var(--line);color:var(--text);padding-left:38px;height:42px;border-radius:11px}
+.search input::placeholder{color:var(--faint)}
+.search input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px color-mix(in srgb,var(--cyan) 18%,transparent)}
+.lbar select{background-color:var(--surface);border-color:var(--line);color:var(--text);height:42px;border-radius:11px;width:auto;min-width:130px;font-size:13.2px;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239AA7C3' stroke-width='2.4' stroke-linecap='round'><path d='M6 9l6 6 6-6'/></svg>")}
+.lbar select:focus{border-color:var(--cyan);box-shadow:0 0 0 3px color-mix(in srgb,var(--cyan) 18%,transparent)}
+.views{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.view{display:inline-flex;align-items:center;gap:8px;height:31px;padding:0 8px 0 13px;border-radius:99px;font-size:12.4px;font-weight:660;
+  border:1px solid var(--line);background:var(--surface);color:var(--muted);cursor:pointer;transition:.16s}
+.view:hover{color:var(--text);border-color:var(--cyan-deep)}
+.view.on{border-color:var(--cyan);color:var(--cyan);background:color-mix(in srgb,var(--cyan) 12%,var(--surface))}
+.view .x{width:19px;height:19px;border-radius:50%;display:grid;place-items:center;border:0;background:transparent;color:inherit;cursor:pointer;opacity:.65}
+.view .x:hover{opacity:1;background:color-mix(in srgb,var(--wax) 26%,transparent);color:var(--wax-soft)}
+.view .x svg{width:11px;height:11px}
+#viewForm{display:inline-flex;gap:7px;align-items:center}
+#viewName{height:31px;width:170px;padding:0 11px;font-size:12.6px;background:var(--surface);border-color:var(--line);color:var(--text);border-radius:99px}
+.bulk{display:flex;flex-wrap:wrap;align-items:center;gap:11px;padding:11px 15px;border-radius:var(--r-m);margin-bottom:14px;
+  background:color-mix(in srgb,var(--cyan) 10%,var(--surface2));border:1px solid var(--cyan-deep);font-size:13.2px}
+.bulk b{font-family:var(--mono);color:var(--cyan)}
+.tbl-wrap{border:1px solid var(--line);border-radius:var(--r-l);overflow:hidden;background:var(--surface);box-shadow:var(--sh1)}
+.tbl-scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:900px}
+thead th{position:sticky;top:0;z-index:2;background:var(--surface2);text-align:left;font-size:11.1px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--faint);font-weight:760;padding:12px 13px;border-bottom:1px solid var(--line);white-space:nowrap}
+thead th.sortable{cursor:pointer;user-select:none}
+thead th.sortable:hover{color:var(--text)}
+thead th .ar{opacity:.4;font-size:10px}
+thead th.act .ar{opacity:1;color:var(--cyan)}
+tbody td{padding:13px;border-bottom:1px solid var(--line-soft);font-size:13.6px;vertical-align:middle}
+tbody tr{cursor:pointer;transition:background .14s}
+tbody tr:hover{background:var(--surface2)}
+tbody tr.sel{background:color-mix(in srgb,var(--cyan) 9%,var(--surface))}
+tbody tr.dragging{opacity:.4}
+tbody tr.dropbefore td{box-shadow:inset 0 2px 0 var(--cyan)}
+tbody tr.dropafter td{box-shadow:inset 0 -2px 0 var(--cyan)}
+tbody tr:last-child td{border-bottom:0}
+td.who{min-width:196px}
+td.who b{display:block;font-weight:660;font-size:14px}
+td.who span{color:var(--faint);font-size:12.1px}
+td.num{font-family:var(--mono);white-space:nowrap;color:var(--muted)}
+.grip{width:22px;color:var(--faint);cursor:grab;text-align:center;user-select:none}
+.grip:active{cursor:grabbing}
+.grip svg{width:14px;height:14px}
+.chk{width:17px;height:17px;accent-color:var(--wax);cursor:pointer;margin:0}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:99px;font-size:11.4px;font-weight:730;white-space:nowrap;border:1px solid}
+.chip.late{color:var(--wax-soft);border-color:var(--wax-deep);background:color-mix(in srgb,var(--wax) 14%,transparent)}
+.chip.clear{color:var(--emerald);border-color:var(--emerald-deep);background:color-mix(in srgb,var(--emerald) 14%,transparent)}
+.chip.paid{color:var(--cyan);border-color:var(--cyan-deep);background:color-mix(in srgb,var(--cyan) 14%,transparent)}
+.chip.b{color:var(--brass);border-color:var(--brass-deep);background:color-mix(in srgb,var(--brass) 12%,transparent);font-family:var(--mono)}
+.chip.fy{color:var(--wax-soft);border-color:var(--wax-deep);background:color-mix(in srgb,var(--wax) 12%,transparent)}
+.chip.fn{color:var(--faint);border-color:var(--line);background:var(--surface2)}
+.chip.fu{color:var(--violet);border-color:var(--violet-deep);background:color-mix(in srgb,var(--violet) 14%,transparent)}
+.chip.m-live{color:var(--emerald);border-color:var(--emerald-deep);background:color-mix(in srgb,var(--emerald) 12%,transparent)}
+.chip.m-demo{color:var(--brass);border-color:var(--brass-deep);background:color-mix(in srgb,var(--brass) 10%,transparent)}
+.rowbtn{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--surface2);border:1px solid var(--line);color:var(--muted);cursor:pointer;transition:.15s}
+.rowbtn:hover{color:var(--text);border-color:var(--cyan-deep)}
+.rowbtn.del:hover{color:var(--wax-soft);border-color:var(--wax-deep)}
+.rowbtn svg{width:15px;height:15px}
+.empty{padding:54px 24px;text-align:center}
+.empty svg{width:44px;height:44px;color:var(--faint);margin-bottom:14px}
+.empty h4{margin:0 0 6px;font-size:17px}
+.empty p{margin:0 0 18px;color:var(--muted);font-size:13.6px}
+.lfoot{display:flex;flex-wrap:wrap;gap:11px;align-items:center;margin-top:15px;font-size:12.5px;color:var(--faint)}
+.switch{display:inline-flex;align-items:center;gap:10px;cursor:pointer;font-size:12.6px;color:var(--muted)}
+.switch input{position:absolute;opacity:0;width:0;height:0}
+.switch .track{width:40px;height:23px;border-radius:99px;background:var(--line);position:relative;flex:0 0 auto;transition:.22s var(--e)}
+.switch .track i{position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:50%;background:var(--surface3);box-shadow:0 1px 3px rgba(0,0,0,.35);transition:.22s var(--e)}
+.switch input:checked+.track{background:var(--emerald)}
+.switch input:checked+.track i{transform:translateX(17px);background:#fff}
+.switch input:focus-visible+.track{box-shadow:0 0 0 3px color-mix(in srgb,var(--cyan) 40%,transparent)}
+/* ---------- accordions ---------- */
+.acc{border:1px solid var(--line);border-radius:var(--r-m);overflow:hidden;margin-bottom:11px;background:var(--surface)}
+.acc summary{cursor:pointer;padding:14px 16px;font-size:14.2px;font-weight:650;display:flex;align-items:center;gap:10px;list-style:none}
+.acc summary::-webkit-details-marker{display:none}
+.acc summary .chev{margin-left:auto;transition:.2s;color:var(--faint);width:16px;height:16px;flex:0 0 auto}
+.acc[open] summary .chev{transform:rotate(180deg)}
+.acc .inner{padding:0 16px 16px;font-size:13.5px;color:var(--muted);line-height:1.62}
+.acc .inner p{margin:0 0 10px}.acc .inner p:last-child{margin:0}
+.acc .inner ul{margin:0 0 10px;padding-left:19px}.acc .inner li{margin-bottom:5px}
+.acc .inner code{font-family:var(--mono);font-size:12.1px;background:var(--surface3);padding:1px 6px;border-radius:5px;color:var(--text)}
+.gloss{display:grid;gap:9px}
+.gloss div{padding:12px 14px;border-radius:10px;background:var(--surface2);border:1px solid var(--line-soft);font-size:13.1px;color:var(--muted)}
+.gloss b{color:var(--text);display:block;margin-bottom:3px;font-size:13.5px}
+kbd{font-family:var(--mono);font-size:11.2px;background:var(--surface3);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:2px 7px;color:var(--text)}
+.ticklist{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.ticklist li{display:flex;gap:10px;align-items:flex-start;font-size:13.4px;color:var(--muted);line-height:1.55}
+.ticklist svg{width:16px;height:16px;flex:0 0 auto;margin-top:2px}
+.ticklist.yes svg{color:var(--emerald)}
+.ticklist.no svg{color:var(--wax-soft)}
+/* ---------- drawers ---------- */
+#scrim{position:fixed;inset:0;z-index:70;background:var(--scrim);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .26s}
+#scrim.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(540px,100%);z-index:80;display:flex;flex-direction:column;
+  background:var(--vault);border-left:1px solid var(--line);box-shadow:var(--sh2);
+  transform:translateX(102%);transition:transform .32s var(--e);visibility:hidden}
+.drawer.on{transform:none;visibility:visible}
+.d-head{display:flex;align-items:center;gap:12px;padding:17px 20px;border-bottom:1px solid var(--line);flex:0 0 auto}
+.d-head h3{margin:0;font-size:16.5px;font-weight:700;flex:1;letter-spacing:-.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.d-body{padding:20px;overflow-y:auto;flex:1 1 auto}
+.kv{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r-m);overflow:hidden;margin:0 0 18px}
+.kv div{display:flex;justify-content:space-between;gap:14px;padding:11px 14px;background:var(--surface);font-size:13.2px}
+.kv dt{color:var(--faint);margin:0}
+.kv dd{margin:0;font-family:var(--mono);text-align:right;word-break:break-word}
+.radio-row{display:flex;gap:10px;margin-bottom:16px}
+.radio{flex:1;display:flex;gap:11px;align-items:flex-start;padding:13px;border-radius:var(--r-m);border:1px solid var(--line);background:var(--surface);cursor:pointer;transition:.18s}
+.radio:hover{border-color:var(--muted)}
+.radio input{width:auto;accent-color:var(--wax);margin-top:3px}
+.radio.on{border-color:var(--cyan);background:color-mix(in srgb,var(--cyan) 9%,var(--surface))}
+.radio b{display:block;font-size:13.6px}
+.radio small{color:var(--faint);font-size:11.9px;line-height:1.45;display:block}
+.conn-f{display:flex;flex-direction:column;gap:6px;margin-bottom:15px}
+.conn-f label{font-size:12px;font-weight:730;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}
+.conn-f input{background:var(--surface);border-color:var(--line);color:var(--text);font-family:var(--mono);font-size:12.9px}
+.conn-f input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px color-mix(in srgb,var(--cyan) 18%,transparent)}
+#connStatus{font-size:12.6px;font-family:var(--mono);padding:11px 13px;border-radius:10px;background:var(--surface2);border:1px solid var(--line);color:var(--muted);word-break:break-word}
+/* ---------- toast ---------- */
+#toast{position:fixed;left:50%;bottom:24px;z-index:95;transform:translate(-50%,150%);transition:transform .34s var(--e);
+  display:flex;align-items:center;gap:13px;padding:13px 15px;border-radius:14px;max-width:min(580px,calc(100vw - 30px));
+  background:var(--surface3);border:1px solid var(--line);box-shadow:var(--sh2);font-size:13.6px}
+#toast.on{transform:translate(-50%,0)}
+#toast .ti{width:19px;height:19px;flex:0 0 auto;color:var(--emerald)}
+#toast.bad .ti{color:var(--wax-soft)}
+#toast.warn .ti{color:var(--brass)}
+#toastMsg{flex:1;min-width:0}
+footer{position:relative;z-index:2;border-top:1px solid var(--line-soft);padding:26px 0 44px;margin-top:20px}
+.f-in{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;font-size:12.3px;color:var(--faint)}
+.f-in .mono{font-family:var(--mono)}
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+/* ---------- responsive ---------- */
+@media (max-width:1020px){
+  .hero{grid-template-columns:1fr;gap:32px}
+  .art{order:-1}
+  .stats{grid-template-columns:1fr 1fr}
+  .grid3,.steps{grid-template-columns:1fr}
+  .v-grid,.preview .pb{grid-template-columns:1fr}
+}
+@media (max-width:760px){
+  .wrap{padding:0 15px}
+  #nav{padding:0 12px;gap:8px}
+  .brand .bt{display:none}
+  #navLinks{margin-left:4px}
+  .navlink{padding:0 10px;font-size:13px}
+  .band{padding:52px 0}
+  .card{padding:18px}
+  .drops,.grid2,.frow.c2,.frow.c3{grid-template-columns:1fr}
+  .s-l{display:none}
+  .s-bar{margin:0 6px;min-width:12px}
+  .v-top,.v-body{padding:19px 16px}
+  .v-cell{padding:15px 16px}
+  .actions .btn{flex:1 1 auto}
+  .lbar select{flex:1 1 44%;min-width:0}
+  .d-body{padding:16px}
+  .stats{grid-template-columns:1fr 1fr}
+  .radio-row{flex-direction:column}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+  .rv{opacity:1;transform:none}
+}
+@media print{
+  #nav,#ambient,#grain,.actions,.drawer,#scrim,#toast,.lbar,.views,.bulk,footer{display:none!important}
+  body{background:#fff;color:#000}
+  .verdict,.card{box-shadow:none;border-color:#999}
+}
+</style>
+</head>
+<body>
+
+<div id="ambient" aria-hidden="true"><div class="aur a"></div><div class="aur b"></div><div class="aur c"></div></div>
+<svg id="grain" aria-hidden="true"><filter id="gn"><feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="4" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#gn)"/></svg>
+
+<!-- ======================= NAV ======================= -->
+<header id="nav">
+  <a class="brand" href="#overview" aria-label="PrivateProof home">
+    <svg class="mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <defs><linearGradient id="bg1" x1="0" y1="0" x2="32" y2="32"><stop stop-color="#E01B3C"/><stop offset="1" stop-color="#F0A93B"/></linearGradient></defs>
+      <path d="M16 2l11 4.6v9.2c0 7.2-4.6 12.4-11 14.2C9.6 28.2 5 23 5 15.8V6.6L16 2z" fill="url(#bg1)"/>
+      <path d="M11.4 16.2l3.3 3.4 6-6.6" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <span class="bt">Private<em>Proof</em></span>
+  </a>
+  <nav id="navLinks" aria-label="Sections">
+    <a class="navlink on" href="#overview" data-target="overview">Overview</a>
+    <a class="navlink" href="#verify" data-target="verify">Verify invoice</a>
+    <a class="navlink" href="#checks" data-target="checks">Your checks</a>
+    <a class="navlink" href="#help" data-target="help">Help</a>
+  </nav>
+  <span class="nav-sp"></span>
+  <button class="iconbtn" id="btnAccount" title="Account — sign in or create one" aria-label="Account">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
+  </button>
+  <button class="badge" id="modeBadge" title="Connection settings"><span class="dot"></span><span id="modeText">Demo</span></button>
+  <button class="iconbtn" id="btnSound" aria-pressed="true" title="Sound on — click to mute" aria-label="Toggle sound">
+    <svg id="icoSound" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 010 7"/><path d="M18.5 5.5a9 9 0 010 13"/></svg>
+  </button>
+  <button class="iconbtn" id="btnTheme" title="Switch theme" aria-label="Switch theme">
+    <svg id="icoTheme" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg>
+  </button>
+  <button class="btn btn-p btn-s" id="btnNewCheck">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+    New check
+  </button>
+</header>
+
+<main>
+<!-- ======================= OVERVIEW ======================= -->
+<section id="overview">
+  <div class="wrap hero">
+    <div>
+      <span class="eyebrow rv">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 3.4v7c0 5.6-3.5 9.6-8 11-4.5-1.4-8-5.4-8-11v-7L12 2z"/></svg>
+        Private invoice verification
+      </span>
+      <h1 class="rv">Know where your invoice stands.<br><b>Keep the details private.</b></h1>
+      <p class="lede rv">Check whether an invoice is overdue, how late it is, and whether a late-fee clause applies — <strong>without turning your contract into a public prompt.</strong> You confirm the facts; only three narrow answers come back.</p>
+      <div class="hero-cta rv">
+        <button class="btn btn-p" id="heroStart">
+          Start a verification
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
+        </button>
+        <a class="btn btn-g" href="#how">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M12 16v-4M12 8h.01"/></svg>
+          How it works
+        </a>
+        <button class="btn btn-q" id="heroSample">Load a worked example</button>
+      </div>
+      <div class="trust rv">
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6.5L9.4 17.2 4 11.8"/></svg>Invoice read on our server, never sent to AI</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6.5L9.4 17.2 4 11.8"/></svg>Three answers, no summary</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6.5L9.4 17.2 4 11.8"/></svg>Demo is always labelled demo</span>
+      </div>
+    </div>
+
+    <div class="art rv">
+      <h3>What actually crosses the wire</h3>
+      <svg class="flow" viewBox="0 0 420 300" role="img" aria-label="Your document stays on your device. You confirm the facts. Only three narrow answers return from the vault. No AI model sees the document.">
+        <defs>
+          <linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#F5ECDA"/><stop offset="1" stop-color="#E6D9BE"/></linearGradient>
+          <linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#E01B3C"/><stop offset="1" stop-color="#F0A93B"/></linearGradient>
+          <linearGradient id="vg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7C5CFF"/><stop offset=".58" stop-color="#3BE0F0"/><stop offset="1" stop-color="#12C98A"/></linearGradient>
+        </defs>
+        <rect x="14" y="34" width="126" height="150" rx="12" fill="url(#pg)" stroke="#CBBC9A"/>
+        <rect x="28" y="52" width="72" height="7" rx="3.5" fill="#231D13" opacity=".72"/>
+        <rect x="28" y="68" width="98" height="5" rx="2.5" fill="#6B5E47" opacity=".5"/>
+        <rect x="28" y="80" width="86" height="5" rx="2.5" fill="#6B5E47" opacity=".5"/>
+        <rect x="28" y="98" width="52" height="5" rx="2.5" fill="#C4122F" opacity=".8"/>
+        <rect x="28" y="110" width="98" height="5" rx="2.5" fill="#6B5E47" opacity=".5"/>
+        <rect x="28" y="122" width="70" height="5" rx="2.5" fill="#6B5E47" opacity=".5"/>
+        <rect x="28" y="146" width="62" height="20" rx="6" fill="#231D13" opacity=".08"/>
+        <text x="59" y="160" font-family="ui-monospace,monospace" font-size="10.5" fill="#231D13" text-anchor="middle">$4,200.00</text>
+        <text x="77" y="204" font-family="system-ui,sans-serif" font-size="11.5" font-weight="700" fill="#9AA7C3" text-anchor="middle">YOUR DEVICE</text>
+        <text x="77" y="220" font-family="system-ui,sans-serif" font-size="10.5" fill="#6B7999" text-anchor="middle">documents stay here</text>
+        <path class="dash" d="M148 108 H196" stroke="#3BE0F0" stroke-width="2.4" fill="none"/>
+        <circle cx="222" cy="108" r="25" fill="url(#sg)"/>
+        <path d="M212 108l7 7 13-14" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="222" y="152" font-family="system-ui,sans-serif" font-size="10.5" font-weight="700" fill="#F0A93B" text-anchor="middle">YOU CONFIRM</text>
+        <path class="dash" d="M250 108 H286" stroke="#3BE0F0" stroke-width="2.4" fill="none"/>
+        <rect x="292" y="70" width="112" height="76" rx="14" fill="#151D31" stroke="url(#vg)" stroke-width="2"/>
+        <circle class="pulse" cx="348" cy="108" r="21" fill="none" stroke="url(#vg)" stroke-width="2.4"/>
+        <circle cx="348" cy="108" r="8" fill="url(#vg)"/>
+        <path d="M348 87v-7M348 136v-7M327 108h-7M376 108h-7" stroke="#3BE0F0" stroke-width="2.2" stroke-linecap="round"/>
+        <text x="348" y="164" font-family="system-ui,sans-serif" font-size="10.5" font-weight="700" fill="#3BE0F0" text-anchor="middle">T3 TEE VAULT</text>
+        <path class="dash" d="M348 186 V214 H196" stroke="#12C98A" stroke-width="2.4" fill="none"/>
+        <rect x="86" y="234" width="212" height="56" rx="11" fill="#0E1424" stroke="#088A5E"/>
+        <text x="192" y="252" font-family="ui-monospace,monospace" font-size="11" fill="#12C98A" text-anchor="middle">is_overdue: true</text>
+        <text x="192" y="268" font-family="ui-monospace,monospace" font-size="11" fill="#F0A93B" text-anchor="middle">days_late_bucket: "31_90"</text>
+        <text x="192" y="284" font-family="ui-monospace,monospace" font-size="11" fill="#7C5CFF" text-anchor="middle">late_fee_clause_applies: true</text>
+        <g opacity=".9">
+          <rect x="304" y="234" width="100" height="56" rx="11" fill="#151D31" stroke="#9E0C24" stroke-dasharray="4 4"/>
+          <text x="354" y="266" font-family="system-ui,sans-serif" font-size="11" font-weight="700" fill="#FF7089" text-anchor="middle">ANY AI MODEL</text>
+          <path d="M312 242l84 40M396 242l-84 40" stroke="#E01B3C" stroke-width="2.2" stroke-linecap="round"/>
+        </g>
+      </svg>
+      <p class="cap">Three fields return. Never a document, never a clause interpretation, never an unexplained opinion.</p>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="stats">
+      <div class="stat s1 rv"><div class="n" id="statTotal">0</div><div class="l">Checks this session</div></div>
+      <div class="stat s2 rv"><div class="n" id="statOverdue">0</div><div class="l">Currently overdue</div></div>
+      <div class="stat s3 rv"><div class="n" id="statFee">0</div><div class="l">Late fee applies</div></div>
+      <div class="stat s4 rv"><div class="n" id="statUnconfirmed">0</div><div class="l">Awaiting your review</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= THREE ANSWERS ======================= -->
+<section class="band tint-a" id="answers">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <span class="eyebrow">Three focused answers</span>
+      <h2 class="sec">Only the checks you need — not a general-purpose AI summary of your contract.</h2>
+      <p class="lede">PrivateProof is deliberately narrow. Each answer is deterministic, each one is explainable, and none of them requires a model to read your agreement.</p>
+    </div>
+    <div class="grid3">
+      <div class="tile t-wax rv">
+        <div class="ico wax"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3.2 2"/></svg></div>
+        <h3>Is this invoice overdue?</h3>
+        <p>Compares the due date you confirmed against the check date, and respects the payment status you set. A paid invoice is never reported as overdue.</p>
+        <p style="margin-top:12px"><code>is_overdue → boolean</code></p>
+      </div>
+      <div class="tile t-brass rv">
+        <div class="ico brass"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h4v4H3zM10 11h4v10h-4zM17 5h4v16h-4z"/></svg></div>
+        <h3>How late is the payment?</h3>
+        <p>Returned as a coarse bucket rather than an exact count, so the answer itself cannot be used to reconstruct your due date.</p>
+        <p style="margin-top:12px"><code>not_late · 1_7 · 8_30 · 31_90 · 90_plus</code></p>
+      </div>
+      <div class="tile rv">
+        <div class="ico vi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M9 15h6"/></svg></div>
+        <h3>Does the late-fee clause apply?</h3>
+        <p>A manual assertion from your own review — never automated legal interpretation. If you have not confirmed it, the answer stays <em>unconfirmed</em> rather than guessing.</p>
+        <p style="margin-top:12px"><code>late_fee_clause_applies → true · false · null</code></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= PRIVACY PRINCIPLES ======================= -->
+<section class="band tint-b" id="how">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <span class="eyebrow">Designed around your privacy</span>
+      <h2 class="sec">Minimal answers, clear boundaries, no invented certainty.</h2>
+    </div>
+    <div class="grid3" style="margin-bottom:34px">
+      <div class="tile rv">
+        <div class="ico em"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2.4"/><path d="M8 10V7a4 4 0 018 0v3"/></svg></div>
+        <h3>Data minimization</h3>
+        <p>Only confirmed structured values are sent to the protected verification service. Your files, your clause wording and your client name stay in this tab.</p>
+      </div>
+      <div class="tile t-brass rv">
+        <div class="ico brass"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h13l3 3v13H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></div>
+        <h3>Evidence matters</h3>
+        <p>A result points at the clause and page you recorded, so you can quote it to your client — not an unexplained yes or no.</p>
+      </div>
+      <div class="tile t-wax rv">
+        <div class="ico wax"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17H2.5z"/><path d="M12 9v5M12 17.5h.01"/></svg></div>
+        <h3>Honest status</h3>
+        <p>Demo results are labelled demo. A failed live request surfaces an error and is <b>never</b> silently replaced by a local calculation.</p>
+      </div>
+    </div>
+    <div class="steps">
+      <div class="stepc rv"><div class="num">01</div><h4>Drop your invoice</h4><p>The invoice PDF is read on our server with pypdf. Contract evidence is optional and does not affect any predicate.</p></div>
+      <div class="stepc rv"><div class="num">02</div><h4>Confirm the key details</h4><p>Enter the reference, dates, payment status and your clause review. A live preview shows the three answers as you type.</p></div>
+      <div class="stepc rv"><div class="num">03</div><h4>Review a clear result</h4><p>Get the verdict, the bucket, your clause reference, and the exact payload a model would receive. Save it to your checks.</p></div>
+    </div>
+    <div class="note warn rv" style="margin-top:26px">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17H2.5z"/><path d="M12 9v5M12 17.5h.01"/></svg>
+      <div><b>Status of this build.</b> In <b>Demo</b> mode the three rules run in this browser tab and no vault call is made. In <b>Live vault</b> mode, the invoice is read on this server, confirmed values are sent to your server endpoint, and the TEE returns only the three narrow answers.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= VERIFY ======================= -->
+<section class="band tint-c" id="verify">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <span class="eyebrow">New verification</span>
+      <h2 class="sec">Check an invoice</h2>
+      <p class="lede">Drop an invoice, confirm the facts we found, and run the three checks. Contract evidence is optional.</p>
+    </div>
+
+    <div class="stepper" id="stepper">
+      <button class="stp" data-step="1" data-state="active"><span class="s-n">1</span><span class="s-l">Documents</span></button>
+      <span class="s-bar" data-bar="1"><i></i></span>
+      <button class="stp" data-step="2"><span class="s-n">2</span><span class="s-l">Confirm details</span></button>
+      <span class="s-bar" data-bar="2"><i></i></span>
+      <button class="stp" data-step="3"><span class="s-n">3</span><span class="s-l">Results</span></button>
+    </div>
+
+    <!-- STEP 1 -->
+    <div id="s1">
+      <div class="card">
+        <div class="c-h">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg></div>
+              <div><h3 class="c-t">1. Add your invoice</h3><p class="c-s">Drop the invoice PDF to prefill its labeled fields, or continue and enter them manually.</p></div>
+        </div>
+        <div class="c-body">
+          <div class="drops" style="grid-template-columns:1fr">
+            <div class="drop" id="dropInvoice" tabindex="0" role="button" aria-label="Select invoice PDF">
+              <div class="d-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></div>
+              <h4>Invoice PDF <span class="opt">(required)</span></h4><p>Read on this server with local PDF text extraction</p>
+              <div class="fname" id="nameInvoice">No file selected</div>
+              <input type="file" id="fileInvoice" accept="application/pdf,.pdf" aria-label="Invoice PDF">
+            </div>
+          </div>
+          <details style="margin-top:14px">
+            <summary>Add contract evidence (optional)</summary>
+            <div class="inner" style="padding:14px 0 0">
+              <div class="drop" id="dropContract" tabindex="0" role="button" aria-label="Select optional contract file">
+                <h4>Contract evidence</h4><p>Stored only as a local reference; it does not affect any predicate.</p>
+                <div class="fname" id="nameContract">No file selected</div>
+                <input type="file" id="fileContract" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.md,.doc,.docx" aria-label="Optional contract file">
+              </div>
+            </div>
+          </details>
+          <div class="note">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M12 16v-4M12 8h.01"/></svg>
+            <div>Your invoice PDF is read on this server with <b>pypdf</b>. It is never sent to an AI model, and the temporary upload is deleted after extraction. Confirm every value before checking.</div>
+          </div>
+          <div class="actions">
+            <button class="btn btn-g" id="btnSample">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/></svg>
+              Fill with a worked example
+            </button>
+            <span class="sp"></span>
+            <button class="btn btn-p" id="s1Next">Continue to details<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 2 -->
+    <div id="s2" class="hide">
+      <div class="card">
+        <div class="c-h">
+          <div class="ico brass"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11.5l2.4 2.4 4.6-5"/><path d="M20 12a8 8 0 11-8-8"/><path d="M20 4v4h-4"/></svg></div>
+          <div><h3 class="c-t">2. Confirm invoice details</h3><p class="c-s">Enter the facts exactly as written in the documents. The preview below updates as you type.</p></div>
+        </div>
+        <div class="c-body">
+          <div class="paper">
+            <h4>Invoice</h4>
+            <p class="p-s">Confirm the extracted values or enter anything that was not found.</p>
+            <div class="extract-card hide" id="extractCard"><div class="extract-title">Invoice details found <span>extracted — confirm</span></div><div id="extractRows"></div></div>
+            <div class="frow c3">
+              <div class="fld" id="wRef">
+                <label for="fRef">Invoice reference</label>
+                <input id="fRef" type="text" placeholder="INV-2026-041" autocomplete="off" maxlength="48">
+                <span class="hint">Your own number for it.</span>
+                <span class="err">A reference is required so you can find this check later.</span>
+              </div>
+              <div class="fld" id="wAmount">
+                <label for="fAmount">Amount <span class="opt">(optional)</span></label>
+                <input id="fAmount" type="text" inputmode="decimal" placeholder="4200.00" autocomplete="off">
+                <span class="hint">Not used by the three predicates.</span>
+                <span class="err">Use a number, or leave it empty.</span>
+              </div>
+              <div class="fld">
+                <label for="fCurrency">Currency</label>
+                <select id="fCurrency">
+                  <option value="USD">USD $</option><option value="EUR">EUR €</option><option value="GBP">GBP £</option>
+                  <option value="PKR">PKR ₨</option><option value="INR">INR ₹</option><option value="AED">AED د.إ</option>
+                  <option value="CAD">CAD $</option><option value="AUD">AUD $</option><option value="SGD">SGD $</option>
+                </select>
+                <span class="hint">As printed on the invoice.</span>
+              </div>
+            </div>
+            <div class="frow c2" style="margin-top:15px">
+              <div class="fld">
+                <label for="fClient">Client / counterparty <span class="opt">(optional)</span></label>
+                <input id="fClient" type="text" placeholder="Northwind Studio" autocomplete="off" maxlength="60">
+                <span class="hint">Labels this check on your device. Never transmitted.</span>
+              </div>
+              <div class="fld" id="wIssue">
+                <label for="fIssue">Invoice issue date <span class="opt">(optional)</span></label>
+                <input id="fIssue" type="date">
+                <span class="hint">For your records; not used by the predicates.</span>
+                <span class="err">Issue date cannot be after the due date.</span>
+              </div>
+            </div>
+            <div class="frow c2" style="margin-top:15px">
+              <div class="fld" id="wDue">
+                <label for="fDue">Payment due date</label>
+                <input id="fDue" type="date">
+                <span class="hint">The date payment was due — not the date you sent it.</span>
+                <span class="err">A valid due date is required.</span>
+              </div>
+              <div class="fld" id="wAsOf">
+                <label for="fAsOf">Check as of date</label>
+                <input id="fAsOf" type="date">
+                <div class="chips" id="asOfChips">
+                  <button type="button" class="qchip" data-shift="0">Today</button>
+                  <button type="button" class="qchip" data-shift="7">+7 days</button>
+                  <button type="button" class="qchip" data-shift="30">+30 days</button>
+                  <button type="button" class="qchip" data-shift="90">+90 days</button>
+                </div>
+                <span class="hint" id="asOfLiveNote" style="display:none">Live vault evaluates against enclave time — the as-of selector applies to demo mode only.</span>
+                <span class="err">A valid check date is required.</span>
+              </div>
+            </div>
+            <div class="frow c2" style="margin-top:15px">
+              <div class="fld">
+                <label for="fStatus">Payment status</label>
+                <select id="fStatus"><option value="unpaid">Not paid</option><option value="paid">Paid</option></select>
+                <span class="hint">A paid invoice is never reported as overdue.</span>
+              </div>
+              <div class="fld" id="wClause">
+                <label for="fClause">Late-fee clause applies, per your review?</label>
+                <select id="fClause">
+                  <option value="unsure">Not confirmed / unsure</option>
+                  <option value="yes">Yes — clause applies</option>
+                  <option value="no">No — clause does not apply</option>
+                </select>
+                <span class="hint">A manual assertion, not automated legal interpretation.</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="paper">
+            <h4>Evidence</h4>
+            <p class="p-s">Optional, and kept on this device. It makes the result quotable to your client.</p>
+            <div class="frow c2">
+              <div class="fld">
+                <label for="fPage">Clause / page reference <span class="opt">(optional)</span></label>
+                <input id="fPage" type="text" placeholder="Clause 7.2 — page 4" autocomplete="off" maxlength="70">
+                <span class="hint">Shown alongside the result.</span>
+              </div>
+              <div class="fld">
+                <label for="fQuote">Clause wording <span class="opt">(optional · never transmitted)</span></label>
+                <textarea id="fQuote" maxlength="600" placeholder="Invoices unpaid after the due date shall accrue a late charge of 1.5% per month…"></textarea>
+                <span class="hint">Stays client-side and is displayed back to you verbatim.</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="preview" id="livePreview">
+            <div class="ph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/></svg>Live preview · local rules</div>
+            <div class="pb">
+              <div class="pc"><div class="pk">is_overdue</div><div class="pv" id="pvOverdue">—</div></div>
+              <div class="pc"><div class="pk">days_late_bucket</div><div class="pv" id="pvBucket">—</div></div>
+              <div class="pc"><div class="pk">late_fee_clause_applies</div><div class="pv" id="pvFee">—</div></div>
+            </div>
+            <div class="pf" id="pvFoot">Enter a due date to see the preview.</div>
+          </div>
+
+          <div class="note warn" style="margin-top:16px">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17H2.5z"/><path d="M12 9v5M12 17.5h.01"/></svg>
+            <div>Please confirm each value against the original documents. This tool does not determine legal enforceability and does not extract contract language.</div>
+          </div>
+
+          <div class="actions">
+            <button class="btn btn-q" id="s2Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H6M11 6l-6 6 6 6"/></svg>Back</button>
+            <span class="sp"></span>
+            <button class="btn btn-p" id="s2Run"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2.4"/><path d="M8 10V7a4 4 0 018 0v3"/></svg><span id="runLabel">Calculate demo result</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SEALING -->
+    <div id="sealing" class="hide">
+      <div class="card">
+        <div class="seal-stage">
+          <div class="dial">
+            <div class="ripple"></div><div class="ripple"></div>
+            <svg viewBox="0 0 200 200" aria-hidden="true">
+              <defs>
+                <linearGradient id="dg1" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#E01B3C"/><stop offset="1" stop-color="#F0A93B"/></linearGradient>
+                <linearGradient id="dg2" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7C5CFF"/><stop offset=".55" stop-color="#3BE0F0"/><stop offset="1" stop-color="#12C98A"/></linearGradient>
+              </defs>
+              <circle class="ring" cx="100" cy="100" r="84" fill="none" stroke="url(#dg2)" stroke-width="2" stroke-dasharray="14 10" opacity=".8"/>
+              <circle class="ring2" cx="100" cy="100" r="68" fill="none" stroke="#2A3450" stroke-width="6" stroke-dasharray="3 13"/>
+              <circle cx="100" cy="100" r="52" fill="#151D31" stroke="#2A3450"/>
+              <g class="stamp"><circle cx="100" cy="100" r="34" fill="url(#dg1)"/><path d="M86 100l10 10 19-21" stroke="#fff" stroke-width="4.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+            </svg>
+          </div>
+          <h3 id="sealTitle">Evaluating your confirmed values</h3>
+          <p id="sealSub">The three predicates are being applied. Nothing else is computed, summarised or inferred.</p>
+          <div class="slog" id="sealLog">
+            <div data-l="0"><span class="tick">·</span><span>Validating confirmed fields locally</span></div>
+            <div data-l="1"><span class="tick">·</span><span id="logLine1">Preparing structured payload</span></div>
+            <div data-l="2"><span class="tick">·</span><span id="logLine2">Applying is_overdue</span></div>
+            <div data-l="3"><span class="tick">·</span><span id="logLine3">Applying days_late_bucket · late_fee_clause_applies</span></div>
+            <div data-l="4"><span class="tick">·</span><span id="logLine4">Returning three fields — nothing else</span></div>
+          </div>
+          <div class="actions" style="justify-content:center"><button class="btn btn-q btn-s" id="btnCancelSeal">Cancel</button></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 3 -->
+    <div id="s3" class="hide">
+      <div id="resultError" class="hide">
+        <div class="card">
+          <div class="c-h">
+            <div class="ico wax"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M12 8v5M12 16.5h.01"/></svg></div>
+            <div><h3 class="c-t">The live vault did not answer</h3><p class="c-s">No result was produced. A failed live request is never replaced by a local calculation.</p></div>
+          </div>
+          <div class="c-body">
+            <div class="note bad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17H2.5z"/><path d="M12 9v5M12 17.5h.01"/></svg><div id="errDetail">—</div></div>
+            <div class="actions">
+              <button class="btn btn-p" id="btnRetry">Retry the live request</button>
+              <button class="btn btn-g" id="btnEditFromErr">Edit details</button>
+              <button class="btn btn-q hide" id="btnSignInErr">Sign in</button>
+              <button class="btn btn-q" id="btnSwitchDemo">Switch to demo mode explicitly</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="resultOk">
+        <div class="verdict">
+          <div class="v-top">
+            <span class="v-flag" id="vFlag"><svg id="vFlagIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5M12 16.5h.01"/><circle cx="12" cy="12" r="9.2"/></svg><span id="vFlagText">Overdue</span></span>
+            <p class="v-sent" id="vSentence"></p>
+          </div>
+          <div class="v-grid">
+            <div class="v-cell"><div class="k">Is it overdue?</div><div class="val" id="vOverdue"></div><div class="sub">is_overdue</div></div>
+            <div class="v-cell"><div class="k">How late</div><div class="val" id="vBucket"></div><div class="sub">days_late_bucket</div></div>
+            <div class="v-cell"><div class="k">Late-fee clause</div><div class="val" id="vFee"></div><div class="sub">late_fee_clause_applies</div></div>
+          </div>
+          <div class="v-body">
+            <div id="vEvidence"></div>
+            <details class="seen" id="seenBox">
+              <summary>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/></svg>
+                <span id="seenLabel">Exactly what a model would receive</span>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+              </summary>
+              <div class="inner">
+                <pre class="json" id="modelSaw"></pre>
+                <p style="margin:12px 0 0;font-size:12.7px;color:var(--muted)">Three fields. No document, no amount, no client name, no clause wording. The sentence above is assembled from a fixed template on your device — it is not generated from your figures.</p>
+              </div>
+            </details>
+            <div class="note" style="margin-top:16px" id="vModeNote"></div>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn btn-v" id="btnSave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v6h7V4M8 20v-6h8v6"/></svg>Save to your checks</button>
+          <button class="btn btn-g" id="btnCopy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 012-2h8"/></svg>Copy summary</button>
+          <button class="btn btn-g" id="btnDownload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 20h16"/></svg>Download result</button>
+          <button class="btn btn-q" id="btnEditDetails">Edit details</button>
+          <span class="sp"></span>
+          <button class="btn btn-q" id="btnAnother">Start a new check</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= CHECKS ======================= -->
+<section class="band tint-b" id="checks">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <span class="eyebrow">Your activity</span>
+      <h2 class="sec">Your checks</h2>
+      <p class="lede" id="storageLede">Saved during this browser session only. Refreshing or closing the page clears this list unless you explicitly opt in to keeping it on this device.</p>
+    </div>
+
+    <div class="card">
+      <div class="lbar">
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4.3-4.3"/></svg>
+          <input id="search" type="search" placeholder="Search reference, client or clause…" aria-label="Search checks">
+        </div>
+        <select id="fStatusFilter" aria-label="Filter by status"><option value="all">All statuses</option><option value="late">Overdue</option><option value="clear">Not overdue</option><option value="paid">Paid</option><option value="fee">Late fee applies</option><option value="unsure">Clause unconfirmed</option></select>
+        <select id="fBucketFilter" aria-label="Filter by bucket"><option value="all">All buckets</option><option value="not_late">not_late</option><option value="1_7">1–7 days</option><option value="8_30">8–30 days</option><option value="31_90">31–90 days</option><option value="90_plus">90+ days</option></select>
+        <select id="fModeFilter" aria-label="Filter by mode"><option value="all">All modes</option><option value="demo">Demo</option><option value="live">Live vault</option><option value="local-paid">Local (paid)</option></select>
+        <select id="sortBy" aria-label="Sort by">
+          <option value="manual">Manual order</option><option value="checked">Last checked</option><option value="due">Due date</option>
+          <option value="asof">Checked as of</option><option value="days">Days late</option><option value="amount">Amount</option>
+          <option value="client">Client</option><option value="bucket">Bucket</option>
+        </select>
+        <button class="iconbtn" id="sortDir" title="Toggle sort direction" aria-label="Toggle sort direction"><svg id="icoSort" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
+      </div>
+
+      <div class="views" id="viewsRow"></div>
+
+      <div class="bulk hide" id="bulkBar">
+        <b id="bulkCount">0</b> selected
+        <span style="flex:1"></span>
+        <button class="btn btn-g btn-s" id="btnBulkReask">Re-check as of today</button>
+        <button class="btn btn-d btn-s" id="btnBulkDelete">Delete selected</button>
+        <button class="btn btn-q btn-s" id="btnBulkClear">Clear selection</button>
+      </div>
+
+      <div class="tbl-wrap">
+        <div class="tbl-scroll" id="tblScroll">
+          <table>
+            <thead><tr>
+              <th style="width:30px"></th>
+              <th style="width:38px"><input type="checkbox" class="chk" id="selectAll" aria-label="Select all visible"></th>
+              <th class="sortable" data-sort="client">Invoice <span class="ar"></span></th>
+              <th class="sortable" data-sort="amount">Amount <span class="ar"></span></th>
+              <th class="sortable" data-sort="asof">Checked as of <span class="ar"></span></th>
+              <th>Status</th>
+              <th class="sortable" data-sort="days">Days late <span class="ar"></span></th>
+              <th class="sortable" data-sort="bucket">Bucket <span class="ar"></span></th>
+              <th>Clause</th>
+              <th>Mode</th>
+              <th style="width:86px">Actions</th>
+            </tr></thead>
+            <tbody id="tblBody"></tbody>
+          </table>
+        </div>
+        <div class="empty hide" id="empty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h13l3 3v13H4z"/><path d="M8 10h8M8 14h5"/></svg>
+          <h4 id="emptyTitle">No checks saved in this session yet</h4>
+          <p id="emptyMsg">Run a verification and save it, and it will appear here.</p>
+          <button class="btn btn-p" id="emptyBtn">Start a new check</button>
+        </div>
+      </div>
+
+      <div class="lfoot">
+        <span id="tblFoot"></span>
+        <span style="flex:1"></span>
+        <label class="switch" title="Off by default. Turning this on writes your confirmed values to this browser's local storage.">
+          <input type="checkbox" id="keepLocal"><span class="track"><i></i></span>
+          Keep on this device
+        </label>
+        <button class="btn btn-g btn-s" id="btnCsv">Export CSV</button>
+        <button class="btn btn-g btn-s" id="btnJson">Export JSON</button>
+        <button class="btn btn-q btn-s" id="btnReseed">Restore examples</button>
+        <button class="btn btn-d btn-s" id="btnClearAll">Clear all</button>
+      </div>
+      <div class="note warn" style="margin-top:16px">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2.4"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>
+        <div><b>Storage is off by default.</b> Nothing sensitive is written to local storage unless you switch on <b>Keep on this device</b>. Turning it off again removes the stored copy immediately.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= HELP ======================= -->
+<section class="band tint-a" id="help">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <span class="eyebrow">Help center</span>
+      <h2 class="sec">How PrivateProof works</h2>
+      <p class="lede">A narrow verification tool for freelancer invoices and contract terms — with the boundaries written down rather than implied.</p>
+    </div>
+    <div class="grid2">
+      <div>
+        <details class="acc" open>
+          <summary>1 · Add the invoice<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></summary>
+          <div class="inner"><p>Drop an invoice PDF and this server extracts only clearly labeled text fields with pypdf. The temporary upload is deleted after extraction. Review and confirm every value; contract evidence is optional.</p></div>
+        </details>
+        <details class="acc">
+          <summary>2 · Confirm the facts<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></summary>
+          <div class="inner"><p>You confirm invoice identity, due date, the date being checked, payment status, and whether the relevant late-fee clause applies.</p><p>Raw clause text remains client-side. It is displayed back to you and is never included in the payload sent to the verification service.</p></div>
+        </details>
+        <details class="acc">
+          <summary>3 · Receive three deterministic checks<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></summary>
+          <div class="inner"><p><code>is_overdue</code>, <code>days_late_bucket</code>, and <code>late_fee_clause_applies</code>. Evidence references you recorded are shown alongside the result.</p><p>An overdue calculation is <b>not legal advice</b>. Whether a late-fee clause is enforceable depends on the contract and applicable law. The clause answer is treated as a user-confirmed input.</p></div>
+        </details>
+        <details class="acc">
+          <summary>Why a bucket instead of exact days?<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></summary>
+          <div class="inner"><p>The service returns a coarse range so the answer itself cannot be used to reconstruct your due date.</p>
+            <div class="gloss">
+              <div><b>not_late</b>The due date has not passed, or the invoice is paid.</div>
+              <div><b>1_7</b>One to seven days late.</div>
+              <div><b>8_30</b>Eight to thirty days late.</div>
+              <div><b>31_90</b>Thirty-one to ninety days late.</div>
+              <div><b>90_plus</b>More than ninety days late.</div>
+            </div>
+            <p style="margin-top:10px">The <b>Days late</b> column in your checks is computed on this device from the due date you typed. It is your own arithmetic on your own data — it is not returned by the vault.</p>
+          </div>
+        </details>
+        <details class="acc">
+          <summary>What does “unconfirmed” mean?<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></summary>
+          <div class="inner"><p>If you have not reviewed the clause, the third answer is <code>null</code> and is displayed as <b>Not confirmed</b>. PrivateProof will not turn an unknown into a false, and it will not turn a false into a guess.</p><p>If the invoice is paid or not yet overdue, no late fee can apply, so the answer is <code>false</code> regardless of your review.</p></div>
+        </details>
+        <details class="acc">
+          <summary>Connecting a live vault<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></summary>
+          <div class="inner"><p>Click the mode badge in the header, choose <b>Live vault</b>, and set your endpoint. The interface sends:</p>
+            <p><code>POST {endpoint}</code> with <code>{ invoice, contract_terms, as_of }</code></p>
+            <p>and expects <code>{ is_overdue, days_late_bucket, late_fee_clause_applies }</code>.</p>
+            <p>The T3 SDK must stay on your server — its WASM component does not survive a browser bundler. If the request fails, you get an error state, never a silent local result.</p>
+          </div>
+        </details>
+        <details class="acc">
+          <summary>Keyboard shortcuts<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></summary>
+          <div class="inner"><p><kbd>N</kbd> new check · <kbd>/</kbd> search checks · <kbd>Esc</kbd> close panel or cancel · <kbd>Enter</kbd> advance the current step · <kbd>?</kbd> jump to help</p></div>
+        </details>
+      </div>
+      <div>
+        <div class="card" style="margin-bottom:16px">
+          <div class="c-h"><div class="ico em"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6.5L9.4 17.2 4 11.8"/></svg></div><div><h3 class="c-t">What this build does</h3></div></div>
+          <div class="c-body">
+            <ul class="ticklist yes">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6.5L9.4 17.2 4 11.8"/></svg><span>Runs the three predicates deterministically, with a live preview as you type.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6.5L9.4 17.2 4 11.8"/></svg><span>Saves, edits, re-checks, searches, filters, sorts, reorders and deletes your checks.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6.5L9.4 17.2 4 11.8"/></svg><span>Exports CSV and JSON, and copies a client-ready summary.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6.5L9.4 17.2 4 11.8"/></svg><span>Posts confirmed values to your own endpoint in Live vault mode.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6.5L9.4 17.2 4 11.8"/></svg><span>Labels every result with the mode that produced it.</span></li>
+            </ul>
+          </div>
+        </div>
+        <div class="card">
+          <div class="c-h"><div class="ico wax"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg></div><div><h3 class="c-t">What it does not do</h3></div></div>
+          <div class="c-body">
+            <ul class="ticklist no">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Invoice PDF text is read on our server with pypdf; no AI model or OCR is used.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg><span>It does not call the T3 SDK from the browser.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg><span>It does not itself create a TEE attestation or a signed ledger entry — that is your server's job.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg><span>It does not write sensitive details to local storage unless you opt in.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg><span>It does not interpret legal clauses automatically.</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap f-in">
+  <span>PrivateProof · deterministic invoice verification · demo results are not a production verification or legal determination</span>
+  <span>Custodial demo: your key is held by this server, encrypted at rest; the operator can decrypt it. Not self-custody.</span>
+  <span class="mono" id="footDid">no DID connected</span>
+</div></footer>
+
+<!-- ======================= OVERLAYS ======================= -->
+<div id="scrim"></div>
+
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+  <div class="d-head"><h3 id="drawerTitle">Check detail</h3><button class="iconbtn" id="drawerClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="d-body" id="drawerBody"></div>
+</aside>
+
+<aside class="drawer" id="conn" role="dialog" aria-modal="true" aria-labelledby="connTitle">
+  <div class="d-head"><h3 id="connTitle">Connection</h3><button class="iconbtn" id="connClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="d-body">
+    <div class="radio-row">
+      <label class="radio on" id="rDemo"><input type="radio" name="mode" value="demo" checked><span><b>Demo</b><small>The three rules run in this tab. No network call is made.</small></span></label>
+      <label class="radio" id="rLive"><input type="radio" name="mode" value="live"><span><b>Live vault</b><small>Confirmed values are posted to your server. Failures surface as errors.</small></span></label>
+    </div>
+    <div class="conn-f"><label for="endpoint">Verify endpoint</label><input id="endpoint" type="text" value="/api/verify" spellcheck="false"></div>
+    <div class="conn-f"><label for="didInput">Your DID (display only)</label><input id="didInput" type="text" placeholder="did:t3n:…" spellcheck="false"></div>
+    <div class="actions" style="margin:0 0 16px"><button class="btn btn-g btn-s" id="btnTest">Test connection</button><button class="btn btn-p btn-s" id="btnConnSave">Save</button></div>
+    <div id="connStatus">Demo mode. No network calls are made.</div>
+    <div class="note warn" style="margin-top:18px">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17H2.5z"/><path d="M12 9v5M12 17.5h.01"/></svg>
+      <div><b>Contract.</b> <code>POST</code> the endpoint with <code>{ invoice, contract_terms, as_of }</code>; reply with <code>{ is_overdue, days_late_bucket, late_fee_clause_applies }</code>. Clause wording, client name and files are never included.</div>
+    </div>
+  </div>
+</aside>
+
+<aside class="drawer" id="account" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
+  <div class="d-head"><h3 id="accountTitle">Account</h3><button class="iconbtn" id="accountClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="d-body">
+    <div id="acctOut">
+      <div class="conn-f"><label for="acEmail">Email</label><input id="acEmail" type="email" placeholder="you@example.com" spellcheck="false" autocomplete="email"></div>
+      <div class="conn-f"><label for="acFirst">First name</label><input id="acFirst" type="text" autocomplete="given-name"></div>
+      <div class="conn-f"><label for="acLast">Last name</label><input id="acLast" type="text" autocomplete="family-name"></div>
+      <div class="conn-f"><label for="acCountry">Country (2-letter code)</label><input id="acCountry" type="text" value="GB" maxlength="2" spellcheck="false"></div>
+      <div class="actions" style="margin:0 0 12px"><button class="btn btn-p btn-s" id="btnSignup">Create account &amp; send code</button><button class="btn btn-g btn-s" id="btnSignin">Sign in (existing)</button></div>
+      <div id="otpStep" class="hide">
+        <div class="conn-f"><label for="acCode">Code from the email</label><input id="acCode" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code"></div>
+        <div class="actions" style="margin:0 0 12px"><button class="btn btn-v btn-s" id="btnOtp">Verify code &amp; admit</button></div>
+      </div>
+    </div>
+    <div id="acctIn" class="hide">
+      <div class="conn-f"><label>Your DID (platform-assigned)</label><div id="acctDid" style="font-family:var(--mono);font-size:12.5px;word-break:break-all">—</div></div>
+      <div class="conn-f"><label>Credits available</label><div id="acctCredits" style="font-family:var(--mono)">—</div></div>
+      <div class="actions" style="margin:0 0 12px"><button class="btn btn-g btn-s" id="btnRefreshCredits">Refresh credits</button><button class="btn btn-q btn-s" id="btnSignout">Sign out</button></div>
+    </div>
+    <div id="acctStatus" style="font-size:13px;color:var(--muted);margin-bottom:14px">Create an account to use the live vault. Demo mode needs no account.</div>
+    <div class="note warn" style="margin-top:4px">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17H2.5z"/><path d="M12 9v5M12 17.5h.01"/></svg>
+      <div><b>Custodial demo — know the limits.</b> Your key is held by this server, encrypted at rest. The server operator can decrypt it. This is a custodial demo — not self-custody. Keys are never sent to your browser. Storage is a single-server JSON store; a pending email code is lost if the server restarts; the live vault evaluates against enclave time (the as-of selector is demo-only) and cannot see payment status (a paid invoice in live mode is answered locally and labelled as such).</div>
+    </div>
+  </div>
+</aside>
+
+<div id="toast" role="status" aria-live="polite">
+  <svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6.5L9.4 17.2 4 11.8"/></svg>
+  <span id="toastMsg"></span>
+  <button class="btn btn-g btn-s hide" id="toastUndo">Undo</button>
+</div>
+
+<script>
+(function(){
+"use strict";
+/* ===================== helpers ===================== */
+var $=function(id){return document.getElementById(id);};
+var DAY=86400000;
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function clamp(n,a,b){return Math.min(b,Math.max(a,n));}
+function todayLocal(){var d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate());}
+function parseDate(s){if(!s||!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;var p=s.split("-").map(Number);var d=new Date(p[0],p[1]-1,p[2]);return isNaN(d.getTime())?null:d;}
+function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function shift(n){var d=todayLocal();d.setDate(d.getDate()+n);return iso(d);}
+function fmtDate(s){var d=parseDate(s);return d?d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"}):"—";}
+var CUR={USD:"$",EUR:"€",GBP:"£",PKR:"₨",INR:"₹",AED:"د.إ ",CAD:"CA$",AUD:"A$",SGD:"S$"};
+function money(c,cur){if(c==null||!isFinite(c))return "—";var v=(c/100).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});return (CUR[cur]||"")+v+(CUR[cur]?"":" "+cur);}
+function toCents(s){var t=String(s).trim();if(!t)return null;var c=t.replace(/[^0-9.\-]/g,"");if(!c||c==="-"||c===".")return NaN;var n=Number(c);return isFinite(n)?Math.round(n*100):NaN;}
+function uid(){return "pp_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);}
+var BUCKETS=["not_late","1_7","8_30","31_90","90_plus"];
+var BLABEL={not_late:"Not late","1_7":"1–7 days","8_30":"8–30 days","31_90":"31–90 days","90_plus":"90+ days"};
+var BORDER={not_late:0,"1_7":1,"8_30":2,"31_90":3,"90_plus":4};
+
+/* ===================== predicate semantics ===================== */
+function daysLate(rec){
+  var due=parseDate(rec.due_on),as=parseDate(rec.as_of)||todayLocal();
+  if(!due)return 0;
+  return Math.floor((as.getTime()-due.getTime())/DAY);
+}
+function evaluate(rec){
+  var d=daysLate(rec), paid=rec.status==="paid";
+  var over=!paid&&d>0, bucket="not_late";
+  if(over){ bucket = d<=7?"1_7" : d<=30?"8_30" : d<=90?"31_90" : "90_plus"; }
+  var fee;
+  if(paid||!over) fee=false;
+  else if(rec.clause==="yes") fee=true;
+  else if(rec.clause==="no") fee=false;
+  else fee=null;
+  return {is_overdue:over,days_late_bucket:bucket,late_fee_clause_applies:fee};
+}
+function feeText(v){return v===true?"Applies":v===false?"Does not apply":"Not confirmed";}
+function feeTone(v){return v===true?"tone-bad":v===false?"tone-ok":"tone-mute";}
+function feeChip(v){return v===true?"fy":v===false?"fn":"fu";}
+
+/* ===================== state ===================== */
+var LS="privateproof.v2";
+var S={
+  step:1, rows:[], views:[], activeView:null, sel:new Set(),
+  filters:{q:"",status:"all",bucket:"all",mode:"all"},
+  sort:{by:"manual",dir:"desc"},
+  mode:"demo", endpoint:"/api/verify", did:"",
+  sound:true, theme:"vault", keep:false,
+  draft:null, result:null, resultErr:null, saved:false,
+  files:{contract:null,invoice:null}
+};
+function persist(){
+  if(!S.keep){ try{localStorage.removeItem(LS);}catch(e){} return; }
+  try{
+    localStorage.setItem(LS,JSON.stringify({rows:S.rows,views:S.views,mode:S.mode,endpoint:S.endpoint,did:S.did,sound:S.sound,theme:S.theme,keep:S.keep,sort:S.sort}));
+  }catch(e){ toast("Could not write to local storage — keeping this session in memory only.",{warn:true}); }
+}
+function restore(){
+  try{
+    var raw=localStorage.getItem(LS); if(!raw)return false;
+    var d=JSON.parse(raw); if(!d||!d.keep)return false;
+    if(Array.isArray(d.rows))S.rows=d.rows;
+    if(Array.isArray(d.views))S.views=d.views;
+    if(d.mode)S.mode=d.mode; if(d.endpoint)S.endpoint=d.endpoint;
+    if(typeof d.did==="string")S.did=d.did;
+    if(typeof d.sound==="boolean")S.sound=d.sound;
+    if(d.theme)S.theme=d.theme;
+    if(d.sort&&d.sort.by)S.sort=d.sort;
+    S.keep=true; return true;
+  }catch(e){return false;}
+}
+
+/* ===================== seed ===================== */
+function seed(){
+  var raw=[
+    ["INV-2026-038","Northwind Studio",420000,"USD",-82,-52,"unpaid","yes","Clause 7.2 — page 4","Invoices unpaid after the due date shall accrue a late charge of 1.5% per month, beginning after the grace period."],
+    ["INV-2026-044","Halcyon Labs",185000,"GBP",-39,-9,"unpaid","yes","Clause 5.1 — page 3","A late payment fee of 2% of the outstanding balance applies after seven (7) days beyond the due date."],
+    ["INV-2026-051","Meridian Press",64000,"EUR",-33,-3,"unpaid","unsure","",""],
+    ["INV-2026-057","Cobalt & Co",150000,"USD",-18,12,"unpaid","no","Clause 6.1 — page 3","Payment is due within 30 days of the invoice date."],
+    ["INV-2026-012","Tessellate",38500000,"PKR",-154,-124,"unpaid","no","",""],
+    ["INV-2026-049","Ferrous Works",98000,"USD",-49,-19,"paid","yes","Clause 8.4 — page 5","A finance charge of 1% per month accrues on balances unpaid twenty-one (21) days after the due date."],
+    ["INV-2026-060","Ardent Type",275000,"USD",-101,-96,"unpaid","yes","Clause 3.3 — page 2","Late payments accrue statutory interest from the day following the due date."]
+  ];
+  return raw.map(function(r,i){
+    var rec={id:uid(),ref:r[0],client:r[1],amount:r[2],currency:r[3],issue:shift(r[4]),due:shift(r[5]),
+      as_of:iso(todayLocal()),status:r[6],clause:r[7],page:r[8],quote:r[9],
+      mode:"demo",checked_at:Date.now()-(i*7+3)*3600000,source:"example"};
+    rec.answer=evaluate(rec); rec.days=daysLate(rec);
+    return rec;
+  });
+}
+
+/* ===================== sound ===================== */
+var actx=null;
+function tone(f,dur,type,vol){
+  if(!S.sound)return;
+  try{
+    var AC=window.AudioContext||window.webkitAudioContext; if(!AC)return;
+    if(!actx)actx=new AC();
+    if(actx.state==="suspended")actx.resume();
+    var t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();
+    o.type=type||"sine"; o.frequency.setValueAtTime(f,t);
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(vol||.05,t+.012);
+    g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+dur+.02);
+  }catch(e){}
+}
+function sndSeal(){tone(150,.20,"triangle",.07);setTimeout(function(){tone(96,.26,"sine",.05);},70);}
+function sndResult(){tone(660,.13,"sine",.045);setTimeout(function(){tone(990,.20,"sine",.038);},105);}
+function sndFail(){tone(220,.20,"sawtooth",.04);setTimeout(function(){tone(150,.26,"sawtooth",.035);},110);}
+
+/* ===================== toast ===================== */
+var toastT=null,undoFn=null;
+function toast(msg,o){
+  o=o||{};
+  var el=$("toast");
+  $("toastMsg").textContent=msg;
+  el.classList.toggle("bad",!!o.bad); el.classList.toggle("warn",!!o.warn);
+  var u=$("toastUndo");
+  if(o.undo){undoFn=o.undo;u.classList.remove("hide");}else{undoFn=null;u.classList.add("hide");}
+  el.classList.add("on");
+  clearTimeout(toastT);
+  toastT=setTimeout(function(){el.classList.remove("on");undoFn=null;},o.undo?7500:3600);
+}
+$("toastUndo").addEventListener("click",function(){
+  if(undoFn){var f=undoFn;undoFn=null;clearTimeout(toastT);$("toast").classList.remove("on");f();}
+});
+
+/* ===================== chrome ===================== */
+function applyTheme(){
+  document.documentElement.setAttribute("data-theme",S.theme);
+  var light=S.theme==="parchment";
+  $("icoTheme").innerHTML=light?'<path d="M20.5 14.2A8.6 8.6 0 019.8 3.5a8.8 8.8 0 1010.7 10.7z"/>':'<circle cx="12" cy="12" r="4.2"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/>';
+  $("btnTheme").title=light?"Switch to vault (dark)":"Switch to parchment (light)";
+}
+function applySound(){
+  $("btnSound").setAttribute("aria-pressed",String(S.sound));
+  $("btnSound").title=S.sound?"Sound on — click to mute":"Sound muted — click to unmute";
+  $("icoSound").innerHTML=S.sound?'<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 010 7"/><path d="M18.5 5.5a9 9 0 010 13"/>':'<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/>';
+}
+function applyMode(){
+  var live=S.mode==="live";
+  $("modeBadge").classList.toggle("live",live);
+  $("modeBadge").classList.remove("err");
+  $("modeText").textContent=live?"Live vault":"Demo";
+  $("modeBadge").title=live?"Live vault — click to change":"Demo mode — click to connect a live vault";
+  $("footDid").textContent=S.did?S.did:"no DID connected";
+  $("runLabel").textContent=live?"Ask the live vault":"Calculate demo result";
+  $("rDemo").classList.toggle("on",!live); $("rLive").classList.toggle("on",live);
+  $("rDemo").querySelector("input").checked=!live; $("rLive").querySelector("input").checked=live;
+  $("endpoint").value=S.endpoint; $("didInput").value=S.did;
+  // Live mode: the enclave evaluates against cluster time, so the as-of selector
+  // is locked to today and the chips disabled; demo mode keeps it fully editable.
+  var asOf=$("fAsOf");
+  if(live){ asOf.value=iso(todayLocal()); }
+  asOf.disabled=live;
+  document.querySelectorAll("#asOfChips .qchip").forEach(function(c){c.disabled=live;});
+  $("asOfLiveNote").style.display=live?"":"none";
+}
+$("btnTheme").addEventListener("click",function(){S.theme=S.theme==="vault"?"parchment":"vault";applyTheme();persist();});
+$("btnSound").addEventListener("click",function(){S.sound=!S.sound;applySound();persist();if(S.sound)sndResult();toast(S.sound?"Sound on":"Sound muted");});
+
+/* ===================== drawers ===================== */
+var openD=null,lastFocus=null;
+function showD(el){
+  closeD(true); lastFocus=document.activeElement; openD=el;
+  el.classList.add("on"); $("scrim").classList.add("on"); document.body.style.overflow="hidden";
+  var f=el.querySelector("button,input,summary"); if(f)setTimeout(function(){try{f.focus();}catch(e){}},60);
+}
+function closeD(silent){
+  if(openD){openD.classList.remove("on");openD=null;}
+  $("scrim").classList.remove("on"); document.body.style.overflow="";
+  if(!silent&&lastFocus&&lastFocus.focus){try{lastFocus.focus();}catch(e){}}
+}
+$("scrim").addEventListener("click",function(){closeD();});
+$("drawerClose").addEventListener("click",function(){closeD();});
+$("connClose").addEventListener("click",function(){closeD();});
+$("modeBadge").addEventListener("click",function(){
+  applyMode();
+  $("connStatus").textContent=S.mode==="live"?("Live mode. Endpoint: "+S.endpoint):"Demo mode. No network calls are made.";
+  showD($("conn"));
+});
+["rDemo","rLive"].forEach(function(id){
+  $(id).addEventListener("click",function(){
+    var v=$(id).querySelector("input").value;
+    $("rDemo").classList.toggle("on",v==="demo"); $("rLive").classList.toggle("on",v==="live");
+    $("rDemo").querySelector("input").checked=v==="demo"; $("rLive").querySelector("input").checked=v==="live";
+  });
+});
+$("btnConnSave").addEventListener("click",function(){
+  S.mode=$("rLive").querySelector("input").checked?"live":"demo";
+  S.endpoint=$("endpoint").value.trim()||"/api/verify";
+  S.did=$("didInput").value.trim();
+  applyMode();persist();closeD();updatePreview();
+  toast(S.mode==="live"?"Live vault selected — failures will surface as errors.":"Demo mode selected.");
+});
+$("btnTest").addEventListener("click",function(){
+  var ep=$("endpoint").value.trim()||"/api/verify",st=$("connStatus");
+  if($("rDemo").querySelector("input").checked){st.textContent="Demo mode — rules run locally. Nothing to test.";return;}
+  st.textContent="Testing "+ep+" …";
+  fetch(ep,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ping:true,invoice:{reference:"PING",due_on:iso(todayLocal()),status:"unpaid"},contract_terms:{late_fee_clause_review:"unsure"},as_of:iso(todayLocal())})})
+  .then(function(r){ if(!r.ok)throw new Error("HTTP "+r.status); return r.json(); })
+  .then(function(j){
+    var ok=j&&typeof j.is_overdue==="boolean"&&typeof j.days_late_bucket==="string";
+    st.textContent=ok?"Connected. The vault replied with the expected fields.":"Connected, but the reply is missing is_overdue / days_late_bucket. Check your server's response shape.";
+  })
+  .catch(function(e){ st.textContent="Could not reach "+ep+" — "+(e&&e.message?e.message:"network error")+". Demo mode still works."; });
+});
+
+/* ===================== account (per-user identity) ===================== */
+var ACCT={did:null,credits:null,token:null};
+function acctRender(){
+  var inn=!!ACCT.did;
+  $("acctOut").classList.toggle("hide",inn);
+  $("acctIn").classList.toggle("hide",!inn);
+  $("acctDid").textContent=ACCT.did||"—";
+  $("acctCredits").textContent=ACCT.credits==null?"—":String(Math.round(ACCT.credits*100)/100);
+  $("btnAccount").title=inn?("Account: "+ACCT.did):"Account — sign in or create one";
+  if(inn){S.did=ACCT.did;$("didInput").value=ACCT.did;$("footDid").textContent=ACCT.did;}
+}
+function acctStatus(msg,bad){$("acctStatus").textContent=msg;$("acctStatus").style.color=bad?"var(--wax-soft)":"";}
+function acctErr(e){return (e&&e.message)?e.message:"network error";}
+async function acctFetch(path,payload){
+  var r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload||{})});
+  var j=await r.json().catch(function(){return{};});
+  if(!r.ok)throw new Error(j.error||("HTTP "+r.status));
+  return j;
+}
+$("btnAccount").addEventListener("click",function(){acctRender();showD($("account"));});
+$("accountClose").addEventListener("click",function(){closeD();});
+$("btnSignup").addEventListener("click",async function(){
+  acctStatus("Creating your identity and sending a code…");
+  try{
+    var j=await acctFetch("/api/signup",{email:$("acEmail").value,firstName:$("acFirst").value,lastName:$("acLast").value,country:$("acCountry").value});
+    ACCT.token=j.signupToken;
+    $("otpStep").classList.remove("hide");
+    acctStatus("Code sent to "+$("acEmail").value+". It expires "+new Date(j.expiresAtSec*1000).toLocaleTimeString()+". Your DID: "+j.did);
+  }catch(e){acctStatus(acctErr(e),true);}
+});
+$("btnOtp").addEventListener("click",async function(){
+  acctStatus("Verifying code and admitting your account…");
+  try{
+    var j=await acctFetch("/api/signup/otp",{signupToken:ACCT.token,code:$("acCode").value});
+    ACCT.did=j.did;ACCT.credits=j.credits;ACCT.token=null;
+    $("otpStep").classList.add("hide");
+    acctRender();persist();
+    acctStatus("Admitted with "+j.credits+" credits. Live vault verification is enabled.");
+    toast("Account ready — live vault verification is enabled.");
+  }catch(e){acctStatus(acctErr(e),true);}
+});
+$("btnSignin").addEventListener("click",async function(){
+  acctStatus("Signing in…");
+  try{
+    var j=await acctFetch("/api/signin",{email:$("acEmail").value});
+    ACCT.did=j.did;ACCT.credits=null;
+    acctRender();persist();
+    try{var r=await fetch("/api/me");var me=await r.json();if(r.ok&&me.credits!=null){ACCT.credits=me.credits;acctRender();}}catch(e){}
+    acctStatus("Signed in.");
+  }catch(e){acctStatus(acctErr(e),true);}
+});
+$("btnSignout").addEventListener("click",async function(){
+  try{await acctFetch("/api/logout",{});}catch(e){}
+  ACCT.did=null;ACCT.credits=null;S.did="";
+  acctRender();persist();acctStatus("Signed out.");
+});
+$("btnRefreshCredits").addEventListener("click",async function(){
+  try{var r=await fetch("/api/me");var j=await r.json();if(r.ok){ACCT.credits=j.credits;acctRender();acctStatus("Credits refreshed.");}else acctStatus(j.error||("HTTP "+r.status),true);}catch(e){acctStatus(acctErr(e),true);}
+});
+$("btnSignInErr").addEventListener("click",function(){showD($("account"));});
+(async function(){
+  try{var r=await fetch("/api/me");if(r.ok){var j=await r.json();ACCT.did=j.did;ACCT.credits=j.credits;}}catch(e){}
+  acctRender();
+})();
+
+/* ===================== navigation ===================== */
+function goto(id){
+  var el=$(id); if(!el)return;
+  var y=el.getBoundingClientRect().top+window.pageYOffset-(parseInt(getComputedStyle(document.documentElement).getPropertyValue("--nav"),10)+16);
+  window.scrollTo({top:Math.max(0,y),behavior:"smooth"});
+}
+document.querySelectorAll(".navlink").forEach(function(a){
+  a.addEventListener("click",function(e){e.preventDefault();goto(a.dataset.target);});
+});
+document.querySelectorAll('a[href^="#"]').forEach(function(a){
+  if(a.classList.contains("navlink"))return;
+  a.addEventListener("click",function(e){
+    var id=a.getAttribute("href").slice(1);
+    if(id&&$(id)){e.preventDefault();goto(id);}
+  });
+});
+function setActiveNav(id){
+  document.querySelectorAll(".navlink").forEach(function(a){a.classList.toggle("on",a.dataset.target===id);});
+}
+$("btnNewCheck").addEventListener("click",function(){resetForm();goStep(1);goto("verify");setTimeout(function(){try{$("fRef").focus();}catch(e){}},420);});
+$("heroStart").addEventListener("click",function(){goStep(1);goto("verify");});
+$("heroSample").addEventListener("click",function(){fillSample();goStep(2);goto("verify");toast("Worked example loaded — review it, then run the check.");});
+
+/* ===================== stepper ===================== */
+function goStep(n){
+  S.step=n;
+  $("s1").classList.toggle("hide",n!==1);
+  $("s2").classList.toggle("hide",n!==2);
+  $("sealing").classList.add("hide");
+  $("s3").classList.toggle("hide",n!==3);
+  document.querySelectorAll("#stepper .stp").forEach(function(b){
+    var i=+b.dataset.step;
+    b.dataset.state=i===n?"active":(i<n?"done":"");
+    b.classList.toggle("clickable",i<n);
+  });
+  document.querySelectorAll("#stepper .s-bar").forEach(function(b){b.classList.toggle("filled",+b.dataset.bar<n);});
+}
+document.querySelectorAll("#stepper .stp").forEach(function(b){
+  b.addEventListener("click",function(){var i=+b.dataset.step;if(i<S.step){cancelSeal();goStep(i);}});
+});
+
+/* ===================== files ===================== */
+function wireDrop(zid,iid,nid,key){
+  var z=$(zid),inp=$(iid),nm=$(nid);
+  async function accept(f){
+    if(!f)return;
+    S.files[key]={name:f.name,size:f.size};
+    nm.textContent=f.name+" · "+Math.max(1,Math.round(f.size/1024))+" KB";
+    z.classList.add("has");
+    if(key!=="invoice"){toast("Contract evidence added as an optional local reference.");return;}
+    if(!/\.pdf$/i.test(f.name)){toast("Please choose an invoice PDF.",{bad:true});return;}
+    toast("Reading invoice PDF on this server…");
+    try{
+      var fd=new FormData();fd.append("invoice",f,f.name);
+      var r=await fetch("/api/extract",{method:"POST",body:fd});
+      var j=await r.json().catch(function(){return{};});
+      if(!r.ok)throw new Error(j.error||("HTTP "+r.status));
+      applyExtracted(j.fields||{});toast("Invoice read — confirm the extracted values.");
+      goStep(2);goto("verify");
+    }catch(e){toast("Could not read the invoice PDF: "+(e.message||"unknown error")+". You can enter the fields manually.",{bad:true});}
+  }
+  inp.addEventListener("change",function(){accept(inp.files&&inp.files[0]);});
+  z.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();inp.click();}});
+  ["dragenter","dragover"].forEach(function(ev){z.addEventListener(ev,function(e){e.preventDefault();z.classList.add("over");});});
+  ["dragleave","drop"].forEach(function(ev){z.addEventListener(ev,function(e){e.preventDefault();z.classList.remove("over");});});
+  z.addEventListener("drop",function(e){var f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];if(f)accept(f);});
+}
+wireDrop("dropContract","fileContract","nameContract","contract");
+wireDrop("dropInvoice","fileInvoice","nameInvoice","invoice");
+
+/* ===================== form ===================== */
+var SAMPLE={ref:"INV-2026-041",client:"Northwind Studio",amount:420000,currency:"USD",
+  issue:shift(-82),due:shift(-52),as_of:iso(todayLocal()),status:"unpaid",clause:"yes",
+  page:"Clause 7.2 — page 4",quote:"Invoices unpaid after the due date shall accrue a late charge of 1.5% per month, beginning after the grace period."};
+function fillSample(){
+  $("fRef").value=SAMPLE.ref; $("fClient").value=SAMPLE.client;
+  $("fAmount").value=(SAMPLE.amount/100).toFixed(2); $("fCurrency").value=SAMPLE.currency;
+  $("fIssue").value=SAMPLE.issue; $("fDue").value=SAMPLE.due; $("fAsOf").value=SAMPLE.as_of;
+  $("fStatus").value=SAMPLE.status; $("fClause").value=SAMPLE.clause;
+  $("fPage").value=SAMPLE.page; $("fQuote").value=SAMPLE.quote;
+  clearErrors(); updatePreview(); syncChips();
+}
+function resetForm(){
+  ["fRef","fClient","fAmount","fIssue","fPage","fQuote"].forEach(function(id){$(id).value="";});
+  $("fCurrency").value="USD"; $("fDue").value=shift(-30); $("fAsOf").value=iso(todayLocal());
+  $("fStatus").value="unpaid"; $("fClause").value="unsure";
+  S.files={contract:null,invoice:null};
+  $("nameContract").textContent="No file selected"; $("nameInvoice").textContent="No file selected";
+  $("dropContract").classList.remove("has"); $("dropInvoice").classList.remove("has");
+  $("fileContract").value=""; $("fileInvoice").value="";
+  S.result=null;S.resultErr=null;S.saved=false;
+  $("extractCard").classList.add("hide");$("extractRows").innerHTML="";
+  clearErrors(); updatePreview(); syncChips();
+}
+function applyExtracted(fields){
+  var mapping={reference:"fRef",issue_date:"fIssue",due_date:"fDue",total_amount:"fAmount",payment_status:"fStatus",client_name:"fClient"};
+  var labels={reference:"Reference",issue_date:"Issue date",due_date:"Due date",total_amount:"Total amount",payment_status:"Payment status",client_name:"Client name"};
+  var rows=[];
+  Object.keys(mapping).forEach(function(k){
+    var f=fields[k]; if(!f||!f.found||f.value==null)return;
+    var el=$(mapping[k]); if(!el)return;
+    el.value=String(f.value);
+    rows.push('<div class="extract-row"><span>'+esc(labels[k])+'</span><b>'+esc(String(f.value))+'</b></div>');
+  });
+  if(rows.length){$("extractRows").innerHTML=rows.join("");$("extractCard").classList.remove("hide");}
+  clearErrors();updatePreview();syncChips();
+}
+function clearErrors(){["wRef","wAmount","wIssue","wDue","wAsOf"].forEach(function(id){$(id).classList.remove("bad");});}
+function readForm(strict){
+  if(strict)clearErrors();
+  var amt=toCents($("fAmount").value);
+  var rec={
+    ref:$("fRef").value.trim(), client:$("fClient").value.trim()||"Unnamed client",
+    amount:isFinite(amt)?amt:null, currency:$("fCurrency").value,
+    issue:$("fIssue").value, due:$("fDue").value, as_of:$("fAsOf").value,
+    status:$("fStatus").value, clause:$("fClause").value,
+    page:$("fPage").value.trim(), quote:$("fQuote").value.trim()
+  };
+  if(!strict)return rec;
+  var bad=null;
+  if(!rec.ref){$("wRef").classList.add("bad");bad=bad||"fRef";}
+  if(amt!==null&&!isFinite(amt)){$("wAmount").classList.add("bad");bad=bad||"fAmount";}
+  if(!parseDate(rec.due)){$("wDue").classList.add("bad");bad=bad||"fDue";}
+  if(!parseDate(rec.as_of)){$("wAsOf").classList.add("bad");bad=bad||"fAsOf";}
+  var i=parseDate(rec.issue),d=parseDate(rec.due);
+  if(i&&d&&i.getTime()>d.getTime()){$("wIssue").classList.add("bad");bad=bad||"fIssue";}
+  if(bad){
+    var el=$(bad); try{el.focus();}catch(e){}
+    el.scrollIntoView({block:"center",behavior:"smooth"});
+    toast("Check the highlighted field before running.",{bad:true});
+    return null;
+  }
+  return rec;
+}
+function syncChips(){
+  var v=$("fAsOf").value;
+  document.querySelectorAll("#asOfChips .qchip").forEach(function(c){
+    c.classList.toggle("on",v===shift(+c.dataset.shift));
+  });
+}
+document.querySelectorAll("#asOfChips .qchip").forEach(function(c){
+  c.addEventListener("click",function(){$("fAsOf").value=shift(+c.dataset.shift);$("wAsOf").classList.remove("bad");updatePreview();syncChips();});
+});
+function updatePreview(){
+  var rec=readForm(false), due=parseDate(rec.due), as=parseDate(rec.as_of);
+  if(!due||!as){
+    $("pvOverdue").textContent="—";$("pvBucket").textContent="—";$("pvFee").textContent="—";
+    $("pvOverdue").className="pv tone-mute";$("pvBucket").className="pv tone-mute";$("pvFee").className="pv tone-mute";
+    $("pvFoot").textContent="Enter a due date and a check date to see the preview.";
+    return;
+  }
+  var a=evaluate(rec), d=daysLate(rec);
+  $("pvOverdue").textContent=a.is_overdue?"true":"false";
+  $("pvOverdue").className="pv "+(a.is_overdue?"tone-bad":"tone-ok");
+  $("pvBucket").textContent=a.days_late_bucket;
+  $("pvBucket").className="pv "+(a.is_overdue?"tone-warn":"tone-ok");
+  $("pvFee").textContent=a.late_fee_clause_applies===null?"null":String(a.late_fee_clause_applies);
+  $("pvFee").className="pv "+feeTone(a.late_fee_clause_applies);
+  var bits=[];
+  bits.push(rec.status==="paid"?"Invoice marked paid.":(d>0?d+" day"+(d===1?"":"s")+" past the due date.":"Due date has not passed."));
+  if(a.late_fee_clause_applies===null)bits.push("Clause review pending.");
+  bits.push(S.mode==="live"?(rec.status==="paid"?"Marked paid — live mode answers this locally; no vault call is made.":"Preview uses local rules; the live vault decides the saved answer."):"Preview uses the same rules as the contract.");
+  $("pvFoot").textContent=bits.join(" ");
+}
+["fRef","fClient","fAmount","fCurrency","fIssue","fDue","fAsOf","fStatus","fClause","fPage","fQuote"].forEach(function(id){
+  var el=$(id);
+  el.addEventListener("input",function(){
+    var map={fRef:"wRef",fAmount:"wAmount",fIssue:"wIssue",fDue:"wDue",fAsOf:"wAsOf"};
+    if(map[id])$(map[id]).classList.remove("bad");
+    updatePreview(); if(id==="fAsOf")syncChips();
+  });
+  el.addEventListener("change",function(){updatePreview();if(id==="fAsOf")syncChips();});
+});
+$("btnSample").addEventListener("click",function(){fillSample();goStep(2);toast("Worked example filled in — review it, then run the check.");});
+$("s1Next").addEventListener("click",function(){goStep(2);setTimeout(function(){try{$("fRef").focus();}catch(e){}},320);});
+$("s2Back").addEventListener("click",function(){goStep(1);});
+$("s2Run").addEventListener("click",function(){var r=readForm(true);if(r){S.draft=r;runCheck(r);}});
+
+/* ===================== run ===================== */
+var sealT=[];
+function cancelSeal(){sealT.forEach(clearTimeout);sealT=[];}
+$("btnCancelSeal").addEventListener("click",function(){cancelSeal();goStep(2);toast("Cancelled — nothing was recorded.");});
+
+function runCheck(rec){
+  goStep(3);
+  $("s3").classList.add("hide"); $("sealing").classList.remove("hide");
+  cancelSeal();
+  var rows=document.querySelectorAll("#sealLog div");
+  rows.forEach(function(r){r.classList.remove("on","fail");r.querySelector(".tick").textContent="·";});
+  var live=S.mode==="live";
+  // The enclave is date-based and cannot see payment status. A paid invoice in
+  // live mode is answered locally and labelled as such — never posted, never
+  // presented as a vault answer.
+  var paidLocal=live&&rec.status==="paid";
+  $("sealTitle").textContent=paidLocal?"Marked paid by you — no vault call made":(live?"Asking the live vault":"Evaluating your confirmed values");
+  $("sealSub").textContent=paidLocal?"The vault evaluates dates only and cannot see payment status, so nothing was posted. The three answers below are derived locally from the status you set and are labelled as such.":(live?"Confirmed values are being posted to your endpoint. Clause wording, client name and files are not included.":"Demo mode: the three rules run in this tab. No network call is made.");
+  $("logLine1").textContent=paidLocal?"No vault call made — invoice marked paid":(live?"Posting structured payload to your endpoint":"Preparing structured payload");
+  $("logLine2").textContent=paidLocal?"Local answer: not overdue":(live?"Awaiting is_overdue from the vault":"Applying is_overdue");
+  $("logLine3").textContent=paidLocal?"Local answer: not_late · no late fee":(live?"Awaiting bucket and clause answers":"Applying days_late_bucket · late_fee_clause_applies");
+  $("logLine4").textContent=paidLocal?"Labelled local — not a vault answer":"Returning three fields — nothing else";
+  sndSeal();
+  [160,540,960,1400,1840].forEach(function(t,i){
+    sealT.push(setTimeout(function(){var r=rows[i];if(r){r.classList.add("on");r.querySelector(".tick").textContent="✓";}},t));
+  });
+
+  var done=function(answer,err,modeOverride){
+    sealT.push(setTimeout(function(){
+      $("sealing").classList.add("hide"); $("s3").classList.remove("hide");
+      if(err){
+        S.result=null;S.resultErr=err;S.saved=false;
+        $("resultError").classList.remove("hide"); $("resultOk").classList.add("hide");
+        $("errDetail").innerHTML="<b>"+esc(err)+"</b><br>Endpoint: <code>"+esc(S.endpoint)+"</code>. Nothing was saved and no local substitute was produced. Retry, edit the details, or switch to demo mode deliberately.";
+        $("modeBadge").classList.add("err"); $("modeText").textContent="Live · error";
+        $("btnSignInErr").classList.toggle("hide",!/401/.test(err));
+        sndFail(); toast("The live vault did not answer. No result was produced.",{bad:true});
+        return;
+      }
+      var out={id:uid(),ref:rec.ref,client:rec.client,amount:rec.amount,currency:rec.currency,
+        issue:rec.issue,due:rec.due,as_of:rec.as_of,status:rec.status,clause:rec.clause,
+        page:rec.page,quote:rec.quote,answer:answer,days:daysLate(rec),
+        mode:modeOverride||(live?"live":"demo"),checked_at:Date.now(),source:"user"};
+      S.result=out;S.resultErr=null;S.saved=false;
+      renderResult(out);
+      $("resultError").classList.add("hide"); $("resultOk").classList.remove("hide");
+      applyMode(); sndResult();
+    },2100));
+  };
+
+  if(live&&paidLocal){
+    done({is_overdue:false,days_late_bucket:"not_late",late_fee_clause_applies:false},null,"local-paid");
+  }else if(live){
+    fetch(S.endpoint,{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        invoice:{reference:rec.ref,due_on:rec.due,issue_on:rec.issue||null,status:rec.status},
+        contract_terms:{late_fee_clause_review:rec.clause,page_ref:rec.page||null},
+        as_of:rec.as_of
+      })})
+    .then(function(r){ if(!r.ok)throw new Error("Server returned HTTP "+r.status); return r.json(); })
+    .then(function(j){
+      if(!j||typeof j.is_overdue!=="boolean"||typeof j.days_late_bucket!=="string")
+        throw new Error("Response is missing is_overdue or days_late_bucket");
+      var fee = j.late_fee_clause_applies===null||j.late_fee_clause_applies===undefined ? null : !!j.late_fee_clause_applies;
+      done({is_overdue:j.is_overdue,days_late_bucket:BUCKETS.indexOf(j.days_late_bucket)>-1?j.days_late_bucket:"not_late",late_fee_clause_applies:fee},null);
+    })
+    .catch(function(e){ done(null,(e&&e.message)?e.message:"Network error"); });
+  }else{
+    done(evaluate(rec),null);
+  }
+}
+$("btnRetry").addEventListener("click",function(){if(S.draft)runCheck(S.draft);});
+$("btnEditFromErr").addEventListener("click",function(){goStep(2);});
+$("btnSwitchDemo").addEventListener("click",function(){
+  S.mode="demo";applyMode();persist();updatePreview();
+  toast("Switched to demo mode explicitly. Results will be labelled demo.",{warn:true});
+  if(S.draft)runCheck(S.draft);
+});
+
+/* ===================== result render ===================== */
+var IY='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6.5L9.4 17.2 4 11.8"/></svg>';
+var IN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>';
+var IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3.2 2"/></svg>';
+var IQ='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.2a2.7 2.7 0 015.2.9c0 1.8-2.6 2.2-2.6 4"/><path d="M12 17.4h.01"/></svg>';
+function sentence(r){
+  var a=r.answer, who=r.client&&r.client!=="Unnamed client"?r.client:"this invoice";
+  if(r.status==="paid")return "<b>"+esc(who)+"</b> is marked paid. No overdue status and no late fee apply.";
+  if(!a.is_overdue)return "Not yet overdue. <b>"+esc(who)+"</b> still has time — the due date has not passed as of "+esc(fmtDate(r.as_of))+".";
+  var b=BLABEL[a.days_late_bucket];
+  if(a.late_fee_clause_applies===true)return "<b>"+esc(who)+"</b> is overdue by "+esc(b)+", and the late-fee clause you confirmed <b>does apply</b>.";
+  if(a.late_fee_clause_applies===null)return "<b>"+esc(who)+"</b> is overdue by "+esc(b)+". Whether the late-fee clause applies is <b>not yet confirmed</b> by you.";
+  return "<b>"+esc(who)+"</b> is overdue by "+esc(b)+", and per your review the late-fee clause <b>does not apply</b>.";
+}
+function evidenceHTML(r){
+  var h="";
+  if(r.quote){
+    h+='<div class="qcard"><span class="qmark" aria-hidden="true">“</span><blockquote>'+esc(r.quote)+'</blockquote><p class="cite">'+esc(r.page||"Your recorded reference")+' · kept on this device</p></div>';
+  }else if(r.page){
+    h+='<div class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h13l3 3v13H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><div><b>Evidence reference:</b> '+esc(r.page)+'. Quote this to your client. No clause wording was recorded.</div></div>';
+  }else{
+    h+='<div class="note warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M12 16v-4M12 8h.01"/></svg><div><b>No evidence reference recorded.</b> Add a clause or page reference so this result is quotable rather than an unexplained yes or no.</div></div>';
+  }
+  if(r.answer.late_fee_clause_applies===null){
+    h+='<div class="note warn" style="margin-top:12px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.2a2.7 2.7 0 015.2.9c0 1.8-2.6 2.2-2.6 4"/><path d="M12 17.4h.01"/></svg><div><b>Clause review pending.</b> The third answer is <code>null</code>, not <code>false</code>. PrivateProof does not convert an unknown into a guess.</div></div>';
+  }
+  return h;
+}
+function renderResult(r){
+  var a=r.answer;
+  $("vFlag").className="v-flag "+(a.is_overdue?"late":"clear");
+  $("vFlagText").textContent=r.status==="paid"?"Paid":(a.is_overdue?"Overdue":"Not overdue");
+  $("vFlagIco").innerHTML=a.is_overdue?'<path d="M12 8v5M12 16.5h.01"/><circle cx="12" cy="12" r="9.2"/>':'<path d="M20 6.5L9.4 17.2 4 11.8"/>';
+  $("vSentence").innerHTML=sentence(r);
+  $("vOverdue").className="val "+(a.is_overdue?"tone-bad":"tone-ok");
+  $("vOverdue").innerHTML=(a.is_overdue?IC:IY)+"<span>"+(a.is_overdue?"Yes":"No")+"</span>";
+  $("vBucket").className="val "+(a.is_overdue?"tone-warn":"tone-ok");
+  $("vBucket").innerHTML="<span>"+esc(BLABEL[a.days_late_bucket])+"</span>";
+  $("vFee").className="val "+feeTone(a.late_fee_clause_applies);
+  $("vFee").innerHTML=(a.late_fee_clause_applies===null?IQ:(a.late_fee_clause_applies?IC:IN))+"<span>"+esc(feeText(a.late_fee_clause_applies))+"</span>";
+  $("vEvidence").innerHTML=evidenceHTML(r);
+  var feeJson=a.late_fee_clause_applies===null?'<span class="jn">null</span>':'<span class="jb">'+a.late_fee_clause_applies+'</span>';
+  $("modelSaw").innerHTML='{\n  <span class="jk">"is_overdue"</span>: <span class="jb">'+a.is_overdue+'</span>,\n  <span class="jk">"days_late_bucket"</span>: <span class="js">"'+esc(a.days_late_bucket)+'"</span>,\n  <span class="jk">"late_fee_clause_applies"</span>: '+feeJson+'\n}';
+  $("vModeNote").className="note "+(r.mode==="live"?"good":"warn");
+  $("vModeNote").innerHTML=r.mode==="live"
+    ?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 3.4v7c0 5.6-3.5 9.6-8 11-4.5-1.4-8-5.4-8-11v-7L12 2z"/><path d="M9 12l2.2 2.2L15.4 10"/></svg><div><b>Answered by the live vault.</b> Only the structured fields were posted to <code>'+esc(S.endpoint)+'</code>. This result is not yet saved to your checks.</div>'
+    :(r.mode==="local-paid"
+      ?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M12 16v-4M12 8h.01"/></svg><div><b>Marked paid by you — no vault call made.</b> The live vault evaluates dates only and cannot see payment status, so these three answers were derived locally in your browser from the status you set. They are not a vault answer; no enclave, backend or ledger was contacted. This result is not yet saved to your checks.</div>'
+      :'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M12 16v-4M12 8h.01"/></svg><div><b>Demo result — calculated in this browser</b> from the values you entered. No T3 enclave, backend, signed ledger or cryptographic proof was contacted or created. This result is not yet saved to your checks.</div>');
+  $("seenLabel").textContent=r.mode==="local-paid"?"Local answer — nothing was transmitted":"Exactly what a model would receive";
+  $("seenBox").open=false;
+  $("btnSave").disabled=false;
+  $("btnSave").innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v6h7V4M8 20v-6h8v6"/></svg>Save to your checks';
+}
+$("btnSave").addEventListener("click",function(){
+  if(!S.result||S.saved)return;
+  var r=S.result;
+  S.rows.unshift(r); S.saved=true;
+  $("btnSave").disabled=true;
+  $("btnSave").innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6.5L9.4 17.2 4 11.8"/></svg>Saved to your checks';
+  persist(); renderTable(); renderStats();
+  toast("Saved. Open Your checks to search, re-check or export it.",{undo:function(){
+    S.rows=S.rows.filter(function(x){return x.id!==r.id;});
+    S.saved=false; $("btnSave").disabled=false;
+    $("btnSave").innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v6h7V4M8 20v-6h8v6"/></svg>Save to your checks';
+    persist();renderTable();renderStats();toast("Save undone.");
+  }});
+});
+$("btnEditDetails").addEventListener("click",function(){goStep(2);});
+$("btnAnother").addEventListener("click",function(){resetForm();goStep(1);goto("verify");});
+function summaryText(r){
+  var a=r.answer,L=[
+    "Invoice "+r.ref+(r.client&&r.client!=="Unnamed client"?" — "+r.client:""),
+    (r.amount!=null?"Amount: "+money(r.amount,r.currency):"Amount: not recorded"),
+    "Due: "+fmtDate(r.due),
+    "Checked as of: "+fmtDate(r.as_of),
+    "Payment status: "+(r.status==="paid"?"Paid":"Not paid"),
+    "",
+    "is_overdue: "+a.is_overdue,
+    "days_late_bucket: "+a.days_late_bucket,
+    "late_fee_clause_applies: "+(a.late_fee_clause_applies===null?"unconfirmed":a.late_fee_clause_applies)
+  ];
+  if(r.page)L.push("","Reference: "+r.page);
+  if(r.quote)L.push('Clause: "'+r.quote+'"');
+  L.push("","Mode: "+(r.mode==="live"?"live vault":(r.mode==="local-paid"?"local — marked paid, no vault call":"demo (local calculation)")),
+    "Generated "+new Date(r.checked_at).toLocaleString()+" · PrivateProof",
+    "Not legal advice. Clause enforceability depends on the contract and applicable law.");
+  return L.join("\n");
+}
+$("btnCopy").addEventListener("click",function(){
+  if(!S.result)return;
+  var t=summaryText(S.result);
+  var ok=function(){toast("Summary copied — paste it straight to your client.");};
+  var fail=function(){toast("Could not copy. Use Download result instead.",{bad:true});};
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok).catch(function(){legacyCopy(t)?ok():fail();});}
+  else{legacyCopy(t)?ok():fail();}
+});
+function legacyCopy(t){
+  try{var ta=document.createElement("textarea");ta.value=t;ta.style.position="fixed";ta.style.opacity="0";
+  document.body.appendChild(ta);ta.select();var r=document.execCommand("copy");document.body.removeChild(ta);return r;}catch(e){return false;}
+}
+function download(name,text,type){
+  try{
+    var b=new Blob([text],{type:type||"application/json"}),u=URL.createObjectURL(b),a=document.createElement("a");
+    a.href=u;a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a);
+    setTimeout(function(){URL.revokeObjectURL(u);},1500);return true;
+  }catch(e){return false;}
+}
+$("btnDownload").addEventListener("click",function(){
+  if(!S.result)return;
+  var r=S.result;
+  var p={product:"PrivateProof",generated_at:new Date(r.checked_at).toISOString(),mode:r.mode,
+    did:S.did||null,as_of:r.as_of,
+    invoice:{reference:r.ref,due_on:r.due,issue_on:r.issue||null,status:r.status,amount_cents:r.amount,currency:r.currency},
+    contract_terms:{late_fee_clause_review:r.clause,page_ref:r.page||null},
+    answer:r.answer,
+    local_only:{client:r.client,clause_wording:r.quote||null,days_late_local:r.days},
+    disclaimer:"Demo mode results are local calculations, not a TEE attestation. Not legal advice."};
+  if(download("privateproof-"+r.ref.replace(/[^\w.-]/g,"_")+".json",JSON.stringify(p,null,2)))toast("Result downloaded.");
+  else toast("Download blocked by the browser.",{bad:true});
+});
+
+/* ===================== table ===================== */
+function visible(){
+  var q=S.filters.q.trim().toLowerCase();
+  var rows=S.rows.filter(function(r){
+    var a=r.answer;
+    if(S.filters.status==="late"&&!a.is_overdue)return false;
+    if(S.filters.status==="clear"&&(a.is_overdue||r.status==="paid"))return false;
+    if(S.filters.status==="paid"&&r.status!=="paid")return false;
+    if(S.filters.status==="fee"&&a.late_fee_clause_applies!==true)return false;
+    if(S.filters.status==="unsure"&&a.late_fee_clause_applies!==null)return false;
+    if(S.filters.bucket!=="all"&&a.days_late_bucket!==S.filters.bucket)return false;
+    if(S.filters.mode!=="all"&&r.mode!==S.filters.mode)return false;
+    if(q){
+      var hay=(r.ref+" "+r.client+" "+r.page+" "+r.quote).toLowerCase();
+      if(hay.indexOf(q)<0)return false;
+    }
+    return true;
+  });
+  if(S.sort.by==="manual")return S.sort.dir==="asc"?rows.slice().reverse():rows;
+  var dir=S.sort.dir==="asc"?1:-1,by=S.sort.by;
+  return rows.slice().sort(function(a,b){
+    var x,y;
+    if(by==="amount"){x=a.amount==null?-1:a.amount;y=b.amount==null?-1:b.amount;}
+    else if(by==="due"){x=parseDate(a.due)?parseDate(a.due).getTime():0;y=parseDate(b.due)?parseDate(b.due).getTime():0;}
+    else if(by==="asof"){x=parseDate(a.as_of)?parseDate(a.as_of).getTime():0;y=parseDate(b.as_of)?parseDate(b.as_of).getTime():0;}
+    else if(by==="days"){x=a.days;y=b.days;}
+    else if(by==="bucket"){x=BORDER[a.answer.days_late_bucket];y=BORDER[b.answer.days_late_bucket];}
+    else if(by==="client"){return dir*String(a.client).localeCompare(String(b.client));}
+    else{x=a.checked_at;y=b.checked_at;}
+    return dir*(x-y);
+  });
+}
+function renderStats(){
+  $("statTotal").textContent=String(S.rows.length);
+  $("statOverdue").textContent=String(S.rows.filter(function(r){return r.answer.is_overdue;}).length);
+  $("statFee").textContent=String(S.rows.filter(function(r){return r.answer.late_fee_clause_applies===true;}).length);
+  $("statUnconfirmed").textContent=String(S.rows.filter(function(r){return r.answer.late_fee_clause_applies===null;}).length);
+}
+function renderTable(){
+  var rows=visible(),body=$("tblBody"),manual=S.sort.by==="manual";
+  body.innerHTML=rows.map(function(r){
+    var a=r.answer;
+    var st=r.status==="paid"?'<span class="chip paid">Paid</span>':(a.is_overdue?'<span class="chip late">Overdue</span>':'<span class="chip clear">Not overdue</span>');
+    return '<tr data-id="'+r.id+'" class="'+(S.sel.has(r.id)?"sel":"")+'"'+(manual?' draggable="true"':'')+'>'+
+      '<td class="grip" title="'+(manual?"Drag to reorder":"Switch to Manual order to drag")+'">'+(manual?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01"/></svg>':'')+'</td>'+
+      '<td><input type="checkbox" class="chk rowchk" data-id="'+r.id+'" '+(S.sel.has(r.id)?"checked":"")+' aria-label="Select '+esc(r.ref)+'"></td>'+
+      '<td class="who"><b>'+esc(r.ref)+'</b><span>'+esc(r.client)+(r.page?" · "+esc(r.page):"")+'</span></td>'+
+      '<td class="num">'+esc(money(r.amount,r.currency))+'</td>'+
+      '<td class="num">'+esc(fmtDate(r.as_of))+'</td>'+
+      '<td>'+st+'</td>'+
+      '<td class="num">'+(a.is_overdue?r.days:0)+'</td>'+
+      '<td><span class="chip b">'+esc(a.days_late_bucket)+'</span></td>'+
+      '<td><span class="chip '+feeChip(a.late_fee_clause_applies)+'">'+esc(feeText(a.late_fee_clause_applies))+'</span></td>'+
+      '<td><span class="chip '+(r.mode==="live"?"m-live":"m-demo")+'">'+(r.mode==="live"?"Live":(r.mode==="local-paid"?"Local · paid":"Demo"))+'</span></td>'+
+      '<td><div style="display:flex;gap:6px">'+
+        '<button class="rowbtn re" data-id="'+r.id+'" title="Re-check as of today" aria-label="Re-check '+esc(r.ref)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 11-8-8"/><path d="M20 4v4h-4"/></svg></button>'+
+        '<button class="rowbtn del" data-id="'+r.id+'" title="Delete" aria-label="Delete '+esc(r.ref)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></svg></button>'+
+      '</div></td></tr>';
+  }).join("");
+  var none=rows.length===0;
+  $("empty").classList.toggle("hide",!none);
+  $("tblScroll").classList.toggle("hide",none);
+  if(none){
+    var filtered=S.rows.length>0;
+    $("emptyTitle").textContent=filtered?"No checks match those filters":"No checks saved in this session yet";
+    $("emptyMsg").textContent=filtered?"Clear the search or switch the filters back to “All”.":"Run a verification and save it, and it will appear here.";
+    $("emptyBtn").textContent=filtered?"Clear filters":"Start a new check";
+  }
+  var ids=rows.map(function(r){return r.id;});
+  var all=ids.length>0&&ids.every(function(i){return S.sel.has(i);});
+  $("selectAll").checked=all;
+  $("selectAll").indeterminate=!all&&ids.some(function(i){return S.sel.has(i);});
+  $("bulkBar").classList.toggle("hide",S.sel.size===0);
+  $("bulkCount").textContent=String(S.sel.size);
+  $("tblFoot").textContent=S.rows.length+" check"+(S.rows.length===1?"":"s")+" · showing "+rows.length+" · "+
+    (S.keep?"kept on this device":"session only")+(manual?" · drag rows to reorder":"");
+  $("icoSort").innerHTML=S.sort.dir==="asc"?'<path d="M12 19V5M6 11l6-6 6 6"/>':'<path d="M12 5v14M6 13l6 6 6-6"/>';
+  $("sortDir").title=S.sort.dir==="asc"?"Ascending — click for descending":"Descending — click for ascending";
+  document.querySelectorAll("thead th.sortable").forEach(function(th){
+    var on=th.dataset.sort===S.sort.by;
+    th.classList.toggle("act",on);
+    th.querySelector(".ar").textContent=on?(S.sort.dir==="asc"?"▲":"▼"):"";
+  });
+  $("storageLede").textContent=S.keep
+    ?"Kept on this device because you opted in. Turn off “Keep on this device” to remove the stored copy immediately."
+    :"Saved during this browser session only. Refreshing or closing the page clears this list unless you explicitly opt in to keeping it on this device.";
+  renderStats(); renderViews();
+}
+$("emptyBtn").addEventListener("click",function(){
+  if(S.rows.length>0){
+    S.filters={q:"",status:"all",bucket:"all",mode:"all"};
+    $("search").value="";$("fStatusFilter").value="all";$("fBucketFilter").value="all";$("fModeFilter").value="all";
+    renderTable();
+  }else{resetForm();goStep(1);goto("verify");}
+});
+$("tblBody").addEventListener("click",function(e){
+  var chk=e.target.closest(".rowchk");
+  if(chk){ if(chk.checked)S.sel.add(chk.dataset.id);else S.sel.delete(chk.dataset.id); renderTable(); return; }
+  var re=e.target.closest(".re");
+  if(re){ recheck([re.dataset.id]); return; }
+  var del=e.target.closest(".del");
+  if(del){ removeRows([del.dataset.id]); return; }
+  var tr=e.target.closest("tr[data-id]");
+  if(tr)openDetail(tr.dataset.id);
+});
+$("selectAll").addEventListener("change",function(){
+  var rows=visible();
+  if($("selectAll").checked)rows.forEach(function(r){S.sel.add(r.id);});
+  else rows.forEach(function(r){S.sel.delete(r.id);});
+  renderTable();
+});
+$("btnBulkClear").addEventListener("click",function(){S.sel.clear();renderTable();});
+$("btnBulkDelete").addEventListener("click",function(){removeRows(Array.from(S.sel));});
+$("btnBulkReask").addEventListener("click",function(){recheck(Array.from(S.sel));});
+function recheck(ids){
+  if(!ids.length)return;
+  var before=S.rows.map(function(r){return {id:r.id,as_of:r.as_of,answer:r.answer,days:r.days,checked_at:r.checked_at,mode:r.mode};});
+  var n=0;
+  S.rows.forEach(function(r){
+    if(ids.indexOf(r.id)<0)return;
+    r.as_of=iso(todayLocal()); r.answer=evaluate(r); r.days=daysLate(r);
+    r.checked_at=Date.now(); r.mode="demo"; n++;
+  });
+  persist(); renderTable();
+  toast(n+" check"+(n===1?"":"s")+" re-evaluated as of today (demo rules).",{undo:function(){
+    before.forEach(function(b){
+      var r=S.rows.find(function(x){return x.id===b.id;});
+      if(r){r.as_of=b.as_of;r.answer=b.answer;r.days=b.days;r.checked_at=b.checked_at;r.mode=b.mode;}
+    });
+    persist();renderTable();toast("Re-check undone.");
+  }});
+}
+function removeRows(ids){
+  if(!ids.length)return;
+  var snap=S.rows.slice();
+  var n=S.rows.filter(function(r){return ids.indexOf(r.id)>-1;}).length;
+  S.rows=S.rows.filter(function(r){return ids.indexOf(r.id)<0;});
+  ids.forEach(function(i){S.sel.delete(i);});
+  persist();renderTable();
+  toast(n+" check"+(n===1?"":"s")+" deleted.",{undo:function(){S.rows=snap;persist();renderTable();toast("Restored.");}});
+}
+/* drag reorder */
+var dragId=null;
+$("tblBody").addEventListener("dragstart",function(e){
+  var tr=e.target.closest("tr[data-id]"); if(!tr||S.sort.by!=="manual")return;
+  dragId=tr.dataset.id; tr.classList.add("dragging");
+  try{e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",dragId);}catch(err){}
+});
+$("tblBody").addEventListener("dragover",function(e){
+  if(!dragId)return; e.preventDefault();
+  var tr=e.target.closest("tr[data-id]"); if(!tr||tr.dataset.id===dragId)return;
+  document.querySelectorAll("#tblBody tr").forEach(function(x){x.classList.remove("dropbefore","dropafter");});
+  var b=tr.getBoundingClientRect();
+  tr.classList.add((e.clientY-b.top)<b.height/2?"dropbefore":"dropafter");
+});
+$("tblBody").addEventListener("drop",function(e){
+  if(!dragId)return; e.preventDefault();
+  var tr=e.target.closest("tr[data-id]");
+  document.querySelectorAll("#tblBody tr").forEach(function(x){x.classList.remove("dropbefore","dropafter","dragging");});
+  if(!tr||tr.dataset.id===dragId){dragId=null;return;}
+  var b=tr.getBoundingClientRect(), before=(e.clientY-b.top)<b.height/2;
+  var from=S.rows.findIndex(function(r){return r.id===dragId;});
+  var moved=S.rows.splice(from,1)[0];
+  var to=S.rows.findIndex(function(r){return r.id===tr.dataset.id;});
+  S.rows.splice(before?to:to+1,0,moved);
+  dragId=null; persist(); renderTable(); toast("Order updated.");
+});
+$("tblBody").addEventListener("dragend",function(){
+  dragId=null;
+  document.querySelectorAll("#tblBody tr").forEach(function(x){x.classList.remove("dropbefore","dropafter","dragging");});
+});
+/* filters + sort */
+$("search").addEventListener("input",function(e){S.filters.q=e.target.value;S.activeView=null;renderTable();});
+$("fStatusFilter").addEventListener("change",function(e){S.filters.status=e.target.value;S.activeView=null;renderTable();});
+$("fBucketFilter").addEventListener("change",function(e){S.filters.bucket=e.target.value;S.activeView=null;renderTable();});
+$("fModeFilter").addEventListener("change",function(e){S.filters.mode=e.target.value;S.activeView=null;renderTable();});
+$("sortBy").addEventListener("change",function(e){S.sort.by=e.target.value;S.activeView=null;persist();renderTable();});
+$("sortDir").addEventListener("click",function(){S.sort.dir=S.sort.dir==="asc"?"desc":"asc";S.activeView=null;persist();renderTable();});
+document.querySelectorAll("thead th.sortable").forEach(function(th){
+  th.addEventListener("click",function(){
+    var k=th.dataset.sort;
+    if(S.sort.by===k)S.sort.dir=S.sort.dir==="asc"?"desc":"asc";
+    else{S.sort.by=k;S.sort.dir="desc";}
+    $("sortBy").value=k; S.activeView=null; persist(); renderTable();
+  });
+});
+/* saved views */
+function renderViews(){
+  var row=$("viewsRow");
+  var html=S.views.map(function(v){
+    return '<span class="view'+(S.activeView===v.id?" on":"")+'" data-id="'+v.id+'">'+esc(v.name)+
+      '<button class="x" data-del="'+v.id+'" aria-label="Delete view '+esc(v.name)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>';
+  }).join("");
+  html+='<button class="btn btn-q btn-s" id="btnSaveView">+ Save current view</button>';
+  html+='<span id="viewForm" class="hide"><input id="viewName" type="text" maxlength="28" placeholder="View name" aria-label="View name"><button class="btn btn-p btn-s" id="viewOk">Save</button><button class="btn btn-q btn-s" id="viewCancel">Cancel</button></span>';
+  row.innerHTML=html;
+  $("btnSaveView").addEventListener("click",function(){
+    $("btnSaveView").classList.add("hide"); $("viewForm").classList.remove("hide");
+    $("viewName").value=""; $("viewName").focus();
+  });
+  $("viewCancel").addEventListener("click",function(){renderViews();});
+  $("viewOk").addEventListener("click",commitView);
+  $("viewName").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();commitView();}});
+  row.querySelectorAll(".view").forEach(function(el){
+    el.addEventListener("click",function(e){
+      if(e.target.closest("[data-del]"))return;
+      var v=S.views.find(function(x){return x.id===el.dataset.id;}); if(!v)return;
+      S.filters=JSON.parse(JSON.stringify(v.filters)); S.sort=JSON.parse(JSON.stringify(v.sort)); S.activeView=v.id;
+      $("search").value=S.filters.q;$("fStatusFilter").value=S.filters.status;$("fBucketFilter").value=S.filters.bucket;
+      $("fModeFilter").value=S.filters.mode;$("sortBy").value=S.sort.by;
+      renderTable(); toast('View "'+v.name+'" applied.');
+    });
+  });
+  row.querySelectorAll("[data-del]").forEach(function(b){
+    b.addEventListener("click",function(e){
+      e.stopPropagation();
+      var id=b.dataset.del, snap=S.views.slice();
+      S.views=S.views.filter(function(v){return v.id!==id;});
+      if(S.activeView===id)S.activeView=null;
+      persist();renderViews();
+      toast("View removed.",{undo:function(){S.views=snap;persist();renderViews();toast("View restored.");}});
+    });
+  });
+}
+function commitView(){
+  var n=$("viewName").value.trim();
+  if(!n){toast("Give the view a name.",{bad:true});$("viewName").focus();return;}
+  var v={id:uid(),name:n,filters:JSON.parse(JSON.stringify(S.filters)),sort:JSON.parse(JSON.stringify(S.sort))};
+  S.views.push(v); S.activeView=v.id; persist(); renderViews(); toast('View "'+n+'" saved.');
+}
+/* storage + exports */
+$("keepLocal").addEventListener("change",function(){
+  S.keep=$("keepLocal").checked;
+  if(S.keep){persist();toast("Checks will now persist on this device. Turn this off to remove them.",{warn:true});}
+  else{try{localStorage.removeItem(LS);}catch(e){}toast("Stored copy removed. This session stays in memory only.");}
+  renderTable();
+});
+function csvCell(v){var s=String(v==null?"":v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
+$("btnCsv").addEventListener("click",function(){
+  var rows=visible(); if(!rows.length){toast("Nothing to export.",{bad:true});return;}
+  var head=["reference","client","amount","currency","issue_on","due_on","as_of","payment_status","days_late_local","is_overdue","days_late_bucket","late_fee_clause_applies","clause_review","page_ref","mode","checked_at"];
+  var lines=[head.join(",")].concat(rows.map(function(r){
+    return [r.ref,r.client,r.amount==null?"":(r.amount/100).toFixed(2),r.currency,r.issue,r.due,r.as_of,r.status,
+      r.answer.is_overdue?r.days:0,r.answer.is_overdue,r.answer.days_late_bucket,
+      r.answer.late_fee_clause_applies===null?"unconfirmed":r.answer.late_fee_clause_applies,
+      r.clause,r.page,r.mode,new Date(r.checked_at).toISOString()].map(csvCell).join(",");
+  }));
+  if(download("privateproof-checks.csv",lines.join("\n"),"text/csv"))toast(rows.length+" rows exported as CSV.");
+  else toast("Download blocked by the browser.",{bad:true});
+});
+$("btnJson").addEventListener("click",function(){
+  var rows=visible(); if(!rows.length){toast("Nothing to export.",{bad:true});return;}
+  var p={product:"PrivateProof",exported_at:new Date().toISOString(),did:S.did||null,count:rows.length,
+    checks:rows.map(function(r){return {
+      invoice:{reference:r.ref,due_on:r.due,issue_on:r.issue||null,status:r.status,amount_cents:r.amount,currency:r.currency},
+      as_of:r.as_of,contract_terms:{late_fee_clause_review:r.clause,page_ref:r.page||null},
+      answer:r.answer,local_only:{client:r.client,clause_wording:r.quote||null,days_late_local:r.days},
+      mode:r.mode,checked_at:new Date(r.checked_at).toISOString()};})};
+  if(download("privateproof-checks.json",JSON.stringify(p,null,2)))toast(rows.length+" checks exported as JSON.");
+  else toast("Download blocked by the browser.",{bad:true});
+});
+$("btnReseed").addEventListener("click",function(){
+  var snap=S.rows.slice();
+  S.rows=seed().concat(S.rows.filter(function(r){return r.source!=="example";}));
+  S.sel.clear();persist();renderTable();
+  toast("Example checks restored.",{undo:function(){S.rows=snap;persist();renderTable();toast("Reverted.");}});
+});
+$("btnClearAll").addEventListener("click",function(){
+  if(!S.rows.length){toast("Nothing to clear.",{warn:true});return;}
+  var snap=S.rows.slice(),n=snap.length;
+  S.rows=[];S.sel.clear();persist();renderTable();
+  toast(n+" check"+(n===1?"":"s")+" cleared.",{undo:function(){S.rows=snap;persist();renderTable();toast("Restored.");}});
+});
+
+/* ===================== detail drawer ===================== */
+function openDetail(id){
+  var r=S.rows.find(function(x){return x.id===id;}); if(!r)return;
+  var a=r.answer;
+  $("drawerTitle").textContent=r.ref;
+  var feeJson=a.late_fee_clause_applies===null?'<span class="jn">null</span>':'<span class="jb">'+a.late_fee_clause_applies+'</span>';
+  $("drawerBody").innerHTML=
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:15px">'+
+      (r.status==="paid"?'<span class="chip paid">Paid</span>':(a.is_overdue?'<span class="chip late">Overdue</span>':'<span class="chip clear">Not overdue</span>'))+
+      '<span class="chip b">'+esc(a.days_late_bucket)+'</span>'+
+      '<span class="chip '+feeChip(a.late_fee_clause_applies)+'">'+esc(feeText(a.late_fee_clause_applies))+'</span>'+
+      '<span class="chip '+(r.mode==="live"?"m-live":"m-demo")+'">'+(r.mode==="live"?"Live vault":"Demo")+'</span>'+
+    '</div>'+
+    '<p style="margin:0 0 18px;font-size:14.2px;color:var(--muted);line-height:1.55">'+sentence(r)+'</p>'+
+    '<dl class="kv">'+
+      '<div><dt>Client</dt><dd>'+esc(r.client)+'</dd></div>'+
+      '<div><dt>Amount</dt><dd>'+esc(money(r.amount,r.currency))+'</dd></div>'+
+      '<div><dt>Issued</dt><dd>'+esc(r.issue?fmtDate(r.issue):"not recorded")+'</dd></div>'+
+      '<div><dt>Due on</dt><dd>'+esc(fmtDate(r.due))+'</dd></div>'+
+      '<div><dt>Checked as of</dt><dd>'+esc(fmtDate(r.as_of))+'</dd></div>'+
+      '<div><dt>Days late (local)</dt><dd>'+(a.is_overdue?r.days:0)+'</dd></div>'+
+      '<div><dt>Payment status</dt><dd>'+(r.status==="paid"?"Paid":"Not paid")+'</dd></div>'+
+      '<div><dt>Clause review</dt><dd>'+esc(r.clause)+'</dd></div>'+
+      '<div><dt>Last run</dt><dd>'+esc(new Date(r.checked_at).toLocaleString())+'</dd></div>'+
+    '</dl>'+
+    (r.quote?'<div class="qcard" style="margin-bottom:16px"><span class="qmark" aria-hidden="true">“</span><blockquote>'+esc(r.quote)+'</blockquote><p class="cite">'+esc(r.page||"Your recorded reference")+'</p></div>'
+      :(r.page?'<div class="note" style="margin-bottom:16px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h13l3 3v13H4z"/><path d="M8 9h8M8 13h5"/></svg><div><b>Reference:</b> '+esc(r.page)+'</div></div>'
+      :'<div class="note warn" style="margin-bottom:16px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M12 16v-4M12 8h.01"/></svg><div>No evidence reference recorded for this check.</div></div>'))+
+    '<h4 style="margin:0 0 9px;font-size:11.6px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)">What a model would receive</h4>'+
+    '<pre class="json">{\n  <span class="jk">"is_overdue"</span>: <span class="jb">'+a.is_overdue+'</span>,\n  <span class="jk">"days_late_bucket"</span>: <span class="js">"'+esc(a.days_late_bucket)+'"</span>,\n  <span class="jk">"late_fee_clause_applies"</span>: '+feeJson+'\n}</pre>'+
+    '<div class="actions" style="margin-top:20px">'+
+      '<button class="btn btn-v btn-s" id="dRe">Re-check as of today</button>'+
+      '<button class="btn btn-g btn-s" id="dEdit">Edit &amp; re-run</button>'+
+      '<button class="btn btn-g btn-s" id="dCopy">Copy summary</button>'+
+      '<button class="btn btn-d btn-s" id="dDel">Delete</button>'+
+    '</div>';
+  $("dRe").addEventListener("click",function(){closeD();recheck([r.id]);});
+  $("dEdit").addEventListener("click",function(){
+    closeD();
+    $("fRef").value=r.ref;$("fClient").value=r.client==="Unnamed client"?"":r.client;
+    $("fAmount").value=r.amount==null?"":(r.amount/100).toFixed(2);$("fCurrency").value=r.currency;
+    $("fIssue").value=r.issue||"";$("fDue").value=r.due;$("fAsOf").value=r.as_of;
+    $("fStatus").value=r.status;$("fClause").value=r.clause;$("fPage").value=r.page;$("fQuote").value=r.quote;
+    clearErrors();updatePreview();syncChips();goStep(2);goto("verify");
+    setTimeout(function(){try{$("fRef").focus();}catch(e){}},420);
+  });
+  $("dCopy").addEventListener("click",function(){
+    var t=summaryText(r);
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){toast("Summary copied.");}).catch(function(){legacyCopy(t)?toast("Summary copied."):toast("Could not copy.",{bad:true});});}
+    else{legacyCopy(t)?toast("Summary copied."):toast("Could not copy.",{bad:true});}
+  });
+  $("dDel").addEventListener("click",function(){closeD();removeRows([r.id]);});
+  showD($("drawer"));
+}
+
+/* ===================== keyboard ===================== */
+document.addEventListener("keydown",function(e){
+  var tag=document.activeElement?document.activeElement.tagName:"";
+  var typing=/^(INPUT|TEXTAREA|SELECT)$/.test(tag);
+  if(e.key==="Escape"){
+    if(openD){closeD();return;}
+    if(!$("sealing").classList.contains("hide")){cancelSeal();goStep(2);toast("Cancelled.");}
+    return;
+  }
+  if(typing){
+    if(e.key==="Enter"&&tag!=="TEXTAREA"){
+      if(S.step===1){e.preventDefault();$("s1Next").click();}
+      else if(S.step===2&&$("s2").classList.contains("hide")===false){e.preventDefault();$("s2Run").click();}
+    }
+    return;
+  }
+  if(e.key==="/" ){e.preventDefault();goto("checks");setTimeout(function(){$("search").focus();},420);}
+  else if(e.key==="?"){e.preventDefault();goto("help");}
+  else if(e.key==="n"||e.key==="N"){$("btnNewCheck").click();}
+  else if(e.key==="Enter"){
+    if(S.step===1)$("s1Next").click();
+    else if(S.step===2&&!$("s2").classList.contains("hide"))$("s2Run").click();
+  }
+});
+
+/* ===================== scroll spy + reveal ===================== */
+function initObservers(){
+  if(!("IntersectionObserver" in window)){
+    document.querySelectorAll(".rv").forEach(function(el){el.classList.add("in");});
+    return;
+  }
+  var rev=new IntersectionObserver(function(en){
+    en.forEach(function(x){if(x.isIntersecting){x.target.classList.add("in");rev.unobserve(x.target);}});
+  },{rootMargin:"0px 0px -8% 0px",threshold:.08});
+  document.querySelectorAll(".rv").forEach(function(el,i){
+    el.style.transitionDelay=(Math.min(i%4,3)*70)+"ms";
+    rev.observe(el);
+  });
+  var secs=["overview","verify","checks","help"].map(function(i){return $(i);}).filter(Boolean);
+  var spy=new IntersectionObserver(function(en){
+    var best=null;
+    en.forEach(function(x){if(x.isIntersecting&&(!best||x.intersectionRatio>best.intersectionRatio))best=x;});
+    if(best)setActiveNav(best.target.id);
+  },{rootMargin:"-72px 0px -55% 0px",threshold:[0,.15,.4,.75]});
+  secs.forEach(function(s){spy.observe(s);});
+}
+
+/* ===================== boot ===================== */
+function boot(){
+  restore();
+  if(!S.rows.length)S.rows=seed();
+  if(!S.views.length){
+    S.views=[
+      {id:uid(),name:"Needs chasing",filters:{q:"",status:"late",bucket:"all",mode:"all"},sort:{by:"days",dir:"desc"}},
+      {id:uid(),name:"Clause unconfirmed",filters:{q:"",status:"unsure",bucket:"all",mode:"all"},sort:{by:"checked",dir:"desc"}}
+    ];
+  }
+  applyTheme();applySound();applyMode();
+  $("keepLocal").checked=S.keep;
+  $("sortBy").value=S.sort.by;
+  $("search").value=S.filters.q;$("fStatusFilter").value=S.filters.status;
+  $("fBucketFilter").value=S.filters.bucket;$("fModeFilter").value=S.filters.mode;
+  resetForm(); goStep(1); renderTable(); initObservers();
+  window.addEventListener("beforeunload",function(){cancelSeal();});
+}
+boot();
+})();
+</script>
+</body>
+</html>
