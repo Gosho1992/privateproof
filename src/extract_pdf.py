@@ -63,9 +63,9 @@ def extract(path):
     # end-of-line capture here. Prefer the general reference shape in the first
     # 15 lines, then the labelled form, then the notes fallback.
     first_lines = "\n".join(text.splitlines()[:15])
-    m = re.search(r"\b[A-Z]{2,6}(?:-[A-Z0-9]{2,6}){2,3}\b", first_lines)
+    m = re.search(r"(?:\b|INVOICE)([A-Z]{2,6}(?:-[A-Z0-9]{2,6}){2,3})\b", first_lines, re.I)
     if m:
-        ref = m.group(0)
+        ref = m.group(1)
     if not ref:
         for m in re.finditer(r"\bInvoice\s*(?:(?:No\.?|#|Number|Reference)\s*)?[:#]?\s*([A-Z0-9-]{4,})", text, re.I):
             candidate = m.group(1).strip()
